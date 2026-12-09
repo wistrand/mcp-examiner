@@ -1,0 +1,41 @@
+{
+  "tasks": [
+    {
+      "id": "add-two-numbers",
+      "prompt": "Use the tools to add 1234.5 and 4321.25. What is the sum?",
+      "expect_tools": [
+        "get-sum"
+      ],
+      "answer": {
+        "type": "contains",
+        "value": "5555.75"
+      }
+    },
+    {
+      "id": "echo-a-word",
+      "prompt": "Have the server echo the word 'marmalade' and tell me exactly what came back.",
+      "expect_tools": [
+        "echo"
+      ],
+      "answer": {
+        "type": "contains",
+        "value": "marmalade"
+      }
+    },
+    {
+      "id": "weather-in-chicago",
+      "prompt": "What temperature does the server report for Chicago?",
+      "expect_tools": [
+        "get-structured-content"
+      ],
+      "answer": {
+        "type": "reference",
+        "tool": "get-structured-content",
+        "arguments": {
+          "location": "Chicago"
+        },
+        "pointer": "/temperature"
+      }
+    }
+  ]
+}

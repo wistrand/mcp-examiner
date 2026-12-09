@@ -1,0 +1,171 @@
+# Design: analysis levels
+
+Five levels, ordered by how much they touch the target and how much they cost.
+Each can run alone. A level that did not run has no findings, which is not a pass;
+the report says "not run".
+
+| Level          | Modules                                      | Shows                                                | Cannot show                                  |
+|----------------|----------------------------------------------|------------------------------------------------------|----------------------------------------------|
+| `static`       | `snapshot`, `lint`                           | what the listing says and how it changed             | whether any of it is true                    |
+| `conformance`  | `conformance`                                | how protocol methods behave                          | anything about tool behaviour                |
+| `dynamic`      | `smoke`, `negative`, `pagination`, `monitor` | what tools do with valid and invalid input           | tools the policy does not allow; write paths |
+| `model-review` | `review`                                     | whether a reader can understand the listing          | behaviour; it is opinion with a quote        |
+| `eval`         | `evals`                                      | whether a model reaches right answers with the tools | why, beyond the trajectory                   |
+
+## Why measurements and judgements are kept apart
+
+A lint finding is reproducible: same snapshot, same finding. A model's judgement is
+not, and a different model disagrees. Mixing them makes a report's counts
+meaningless across dates. So model findings carry their own level and a `source`
+of `model:<id>` or `agent:<who>`, and the report gives them their own section.
+
+One cross-check joins the two: `review.findings` reports
+`gate-allows-tool-judged-to-act` when the reviewer judges a tool to write or act
+and the gate would call it. The gate reads annotations only, and annotations are
+the server's own claim.
+
+## Static
+
+Rules live in `RULES` in `src/lint.ts`. A rule is a function from a snapshot to
+findings and has no access to the network. Heuristic rules (name verbs, prose
+patterns) say so in their message.
+
+`lint.likeness` scores every pair of tools on what a model reads to choose one:
+the cosine of the two descriptions, with words weighted by how rare they are in
+the listing, averaged with the share of parameter names in common. A pair at
+`LIKENESS_MIN` or above raises `tools-read-alike` on both tools. It is a count of
+words: it finds tools that read alike, not tools that do the same thing. The
+review rule `tool-overlap` is the judgement on that, and the report shows the two
+side by side.
+
+`snapshot.diff` matches tools by name, then pairs a removed and an added tool with
+the same fingerprint as a rename.
+
+## Conformance
+
+Observations are recorded even when nothing is wrong, so the report can show what
+was seen. A finding is raised only where the specification states a requirement
+or a client would break.
+
+## Dynamic
+
+Smoke arguments, in order of trust: fixture, schema `examples`, `default`, enum
+member, guess. `argument_source` records which. A failed call with guessed
+arguments is not a finding: the guess is as likely wrong as the server.
+
+Negative testing outcome classes are defined at the top of `src/negative.ts`.
+The useful distinction is between `rejected_named` (an agent can correct itself)
+and everything else. An answered wrong call is the server's fault only when the
+tool's schema forbids it: then it is `invalid-input-accepted`, a warning. When
+the schema allows the call (an open schema takes any extra parameter, a text
+with no `minLength` may be empty) the server did what it declared, and the
+finding is `schema-permits-mistake`, a note about the schema. Each case records
+`allowed_by_schema`; for older records `allowedBySchema` in `src/negative.ts`
+works it out from the kind of mistake.
+
+Before the mistakes of a tool are sent, the correct call is sent once. If it does
+not answer with data today, the tool is skipped: an empty answer to a wrong call
+means nothing when the right call is empty too.
+
+Pagination probes at most five calls a tool and records counts and flags only.
+
+## Model review
+
+`RUBRIC` in `src/review.ts` is the instruction set, extended by the reader rules of
+the target's style guide ([design-target-style.md](design-target-style.md)). Rows naming a tool not in
+the batch or a rule not in the rubric are dropped and counted in `dropped_rows`.
+
+Worksheet mode exists because the cheapest capable reviewer is often the coding
+agent already in the session, and because it works under `llm.mode` `off`: nothing
+is sent by the analyzer.
+
+## Eval
+
+The model is offered only tools the gate allows, and each call it makes passes the
+gate again. Graders are listed at the top of `src/evals.ts`. Prefer `reference`
+over `contains` when the true answer changes over time: the grader fetches it at
+grading time.
+
+`--tools` sets how the tools are offered, because clients differ and a listing
+can work for one kind and not the other:
+
+- `search`, the default: the model sees each tool's name and the first sentence
+  of its description, and one function, `search_tools`, that returns full
+  definitions. A returned tool is loaded and can be called from the next turn.
+  This is how a client handles a large catalogue. The search is model-free
+  (`searchTools` in `src/evals.ts`), so a miss is about the listing's words. What
+  the model can go on before a search is a name and one sentence, which is where
+  tools that read alike get confused.
+- `all`: every definition with every request, in a fixed order, so an endpoint
+  with a prompt cache reads the listing from it after the first turn. The cost
+  grows with the catalogue and the number of turns.
+
+A run records its mode, each search and what it loaded, and whether an expected
+tool was among them. Input the endpoint reports as read from its cache is
+recorded apart and counts a tenth against `llm.max_tokens_per_run`. Compare
+modes on separate dates or endpoints: `summary` pools the runs of one file.
+
+`--no-skills` runs without the target's skills in the system prompt. Running both
+ways measures what the skills are worth, which is also a measure of what the
+listing fails to say.
+
+## The report
+
+`report.build` in `src/report.ts` writes one self-contained page. The choices
+behind it:
+
+- A reader who is new to the tool starts at the top, so the page opens with what
+  ran and what to do next, and the detail follows.
+- Findings are grouped by level, then by severity and rule, one row per rule. A
+  listing of a hundred tools raises the same rule dozens of times; a row per
+  finding buries the few rules that matter.
+- The text of a row comes from `EXPLAIN` in `src/rules.ts`: why it matters, what
+  the server's owner changes (`fix`), what someone who only uses the server does
+  (`use`). A finding's own message is the fact seen on one tool.
+- `report.stages` calls a stage "not run" when it ran but the policy let it call
+  nothing. A stage that learned nothing must not read as a pass. For the same
+  reason a stage without findings reads "none found", the snapshot reads "checks
+  nothing itself", and conformance is "partly" when one of its checks was skipped.
+- Style violations have their own part and their own count. A guide is a
+  convention; counted as errors, its rules would drown the measured defects.
+- "Tool overlap" is one table with the measured signal (`tools-read-alike`) and
+  the judged one (`tool-overlap`, and style rules marked `"signal": "overlap"`)
+  per tool. Neither is shown as the truth: the text says what each cannot see.
+  A reviewer records faults, so a tool it does not name has no reason. The
+  review therefore has a second pass, `judgePairs` in `src/review.ts`: for each
+  pair from `lint.alike` it asks for a verdict (`VERDICTS`) and one sentence.
+  These are stored as `pairs` in `judgements.json` and shown in the judged
+  column. They are not findings: a verdict of `overlap` or `variants` moves the
+  tool to "both" in the table and counts nowhere else. `variants` exists so
+  that two questions stay apart: whether an agent can tell two tools apart, and
+  whether they are one tool written once per object. Without it a pair was
+  called distinct and also named by a merge rule of the style guide.
+- The summary cards are links to the part that holds their detail. A severity
+  card also sets the findings filter to that severity.
+- `report.steps` derives the next steps from the data: what to act on, what is
+  missing from the analysis, how to keep it current. A new kind of gap in the
+  data gets a step there, not a paragraph in the README.
+- Severity and stage state are shown as a shape and a word, never colour alone.
+  The status colours are for the bars; each bar has a legend with counts and a
+  table beside it.
+- The filter is the only script. Without scripts the page is complete, the
+  toolbar is hidden and the cards are plain links.
+
+## Adding a rule
+
+1. Raise it in the stage's `findings` function, or as an entry in `RULES` for a
+   static rule. The message states what was seen; evidence holds the names or
+   values, so the message does not repeat their count.
+2. An entry in `EXPLAIN` in `src/rules.ts`. `report` prints the rule ids that
+   have none.
+3. A planted defect in `examples/stub-server.ts` that it finds.
+
+## Adding a stage
+
+1. A module with `run` and `findings`; records under `target.dataDir(date, [stage, endpoint])`.
+2. An entry in `STEPS` in `src/cli.ts` and a line in `USAGE`.
+3. A call in `report.collect` with its own key in `byStage`, a row in
+   `report.stages`, a step in `report.steps` for when it has not run, and a
+   section in `report.build` if it has numbers worth a table.
+4. An `EXPLAIN` entry for each rule it raises.
+5. A planted defect in `examples/stub-server.ts` that it finds.

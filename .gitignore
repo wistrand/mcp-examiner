@@ -1,0 +1,7 @@
+node_modules/
+# Everything the analyzer writes: snapshots, stage data, reports.
+out/
+# Targets kept out of the repository.
+targets-local/
+# Local tool logs.
+.claude/*.log

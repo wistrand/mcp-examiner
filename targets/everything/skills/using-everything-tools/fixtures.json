@@ -1,0 +1,62 @@
+{
+  "calls": [
+    {
+      "tool": "echo",
+      "arguments": {
+        "message": "hello"
+      }
+    },
+    {
+      "tool": "get-sum",
+      "arguments": {
+        "a": 2,
+        "b": 3
+      }
+    },
+    {
+      "tool": "get-structured-content",
+      "arguments": {
+        "location": "Chicago"
+      }
+    },
+    {
+      "tool": "get-annotated-message",
+      "arguments": {
+        "messageType": "success",
+        "includeImage": false
+      }
+    },
+    {
+      "tool": "get-header-params",
+      "arguments": {
+        "region": "eu-west-1"
+      }
+    },
+    {
+      "tool": "get-resource-links",
+      "arguments": {
+        "count": 2
+      }
+    },
+    {
+      "tool": "get-resource-reference",
+      "arguments": {
+        "resourceType": "Text",
+        "resourceId": 1
+      }
+    },
+    {
+      "tool": "trigger-list-changed",
+      "arguments": {
+        "list": "tools"
+      }
+    },
+    {
+      "tool": "trigger-long-running-operation",
+      "arguments": {
+        "duration": 1,
+        "steps": 2
+      }
+    }
+  ]
+}

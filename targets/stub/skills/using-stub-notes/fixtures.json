@@ -1,0 +1,10 @@
+{
+  "calls": [
+    { "tool": "search_notes", "arguments": { "query": "note", "limit": 5 }, "save": { "note_id": "/items/0/id" } },
+    { "tool": "get_note", "arguments": { "note_id": "${note_id}" } },
+    { "tool": "noteStats", "arguments": { "groupBy": "tag", "include_empty": false } },
+    { "tool": "list_tags", "arguments": { "limit": 3 } },
+    { "tool": "run_operation", "id": "count", "arguments": { "operation": "count_notes" } },
+    { "tool": "run_operation", "id": "purge", "arguments": { "operation": "purge_notes" } }
+  ]
+}

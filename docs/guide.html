@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guide · mcp-analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html" aria-current=page>Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<main>
+<h1>Guide</h1>
+<p class="lead">Try the bundled server, then analyse your own. Each step says what is sent to the server. Until step 4 no tool is called.</p>
+
+<h2>Requirements</h2>
+<p>Node 26 or later. Clone the repository and run <code>./mcpa</code> from its root. <code>npm install</code> is needed only for <code>npm run typecheck</code>.</p>
+
+<h2>Try the bundled server</h2>
+<pre><code>./mcpa run stub</code></pre>
+<p>The stub server has planted defects. The run prints one block per stage and ends with the path of the report and a list of next steps:</p>
+<pre><code>== snapshot
+8 tools -> out/stub/snapshots/main.&lt;date&gt;T&lt;time&gt;.json
+...
+== smoke
+[  1/9]    0.00s ok              search_notes
+[  8/9]        - not_called      delete_note  calls.deny matches (delete_*)
+...
+== report
+24 findings: 2 errors, 8 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.&lt;date&gt;T&lt;time&gt;.html
+
+What to do next (the report says why):
+  1. Read the 2 errors first
+  ...</code></pre>
+<p>Open the report in a browser. The policy and skills in <code>targets/stub/</code> are a worked example of everything below.</p>
+<p>Two more bundled targets, <code>microsoft-learn</code> and <code>aws-knowledge</code>, point at real public servers that need no login. Their policies allow no tool call, so only the stages that read the listing run: <code>./mcpa run microsoft-learn --steps snapshot,conformance,lint,report</code>.</p>
+<p><code>everything</code> is the MCP project's reference server, started over stdio with <code>npx</code>. It runs on your own machine, so its policy allows the read-only tools and every mechanical stage runs: <code>./mcpa run everything</code>. The first command downloads the package from npm.</p>
+
+<h2>Your own server</h2>
+<ol class="steps">
+<li><b>Create the target</b>
+<pre><code>./mcpa new my-server</code></pre>
+<p>For a server whose name, endpoints or tool listing should not be committed, add <code>--local</code>: the target then lives in <code>targets-local/</code>, which git ignores. Output under <code>out/</code> is never committed, for any target.</p>
+<p>This creates <code>targets/my-server/</code> from a template. Its policy allows nothing: no tool calls, only the shape of results stored, nothing sent to a model.</p></li>
+
+<li><b>Point it at the server</b>
+<p>Edit the block at the top of <code>targets/my-server/policy.md</code>:</p>
+<pre><code>"endpoints": { "main": { "transport": "streamable-http", "url": "https://mcp.example.com/mcp" } },
+"auth": { "method": "oauth" },</code></pre>
+<table>
+<tr><th>Server</th><th>In the policy</th></tr>
+<tr><td>local, started as a process</td><td><code>"transport": "stdio"</code> with <code>"command": ["node", "server.js"]</code>; <code>"auth": { "method": "none" }</code></td></tr>
+<tr><td>over HTTP, no login</td><td><code>"transport": "streamable-http"</code> with a <code>"url"</code>; <code>"auth": { "method": "none" }</code></td></tr>
+<tr><td>over HTTP, a fixed bearer token</td><td><code>"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }</code></td></tr>
+<tr><td>over HTTP, a fixed header</td><td>on the endpoint: <code>"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }</code></td></tr>
+<tr><td>over HTTP, OAuth</td><td><code>"auth": { "method": "oauth" }</code>, then log in as below</td></tr>
+</table>
+<p>The policy names an environment variable, never the token or key itself; set the variable in the shell that runs <code>./mcpa</code>. A header from <code>headers_env</code> can be combined with any <code>auth.method</code>. A stdio server gets a small environment; pass more with <code>"env"</code> on the endpoint. For OAuth, log in once:</p>
+<pre><code>./mcpa auth my-server login</code></pre>
+<p>Write the prose sections of the policy as well: who owns the server, who agreed to the analysis, which account is used.</p></li>
+
+<li><b>Look without calling anything</b>
+<pre><code>./mcpa run my-server</code></pre>
+<p>With <code>calls.mode</code> still <code>none</code>, this captures the listing, checks the protocol and runs the static rules. The dynamic stages print <code>not_called</code> for every tool. The report already holds the findings on names, descriptions, schemas and annotations.</p></li>
+
+<li><b>Decide what may be called</b>
+<pre><code>./mcpa policy my-server</code></pre>
+<p>This lists every tool with the gate's decision and its reason. Then open the policy up:</p>
+<pre><code>"calls": { "mode": "read-only", "allow": [], "deny": ["delete_*", "send_*"] },</code></pre>
+<p>Read the descriptions and deny every tool that writes, sends or costs money, whatever its annotations say. See <a href="safety.html">Policy and safety</a> for the modes.</p></li>
+
+<li><b>Call the tools</b>
+<pre><code>./mcpa run my-server</code></pre>
+<p>The smoke test calls each allowed tool once. Arguments come from fixtures, then from schema examples, defaults and enum members, and last from a guess. Negative testing repeats each call that answered with one mistake at a time. Pagination probes tools that take a page size.</p></li>
+
+<li><b>Give tools arguments that work</b>
+<p>The report lists the tools that did not answer. Try a call by hand, through the same gate:</p>
+<pre><code>./mcpa call my-server search_notes --args '{"query": "note", "limit": 5}'</code></pre>
+<p>Write each working call into <code>fixtures.json</code> in the target's skill directory. A fixture can save a value from its result for a later one:</p>
+<pre><code>{ "calls": [
+  { "tool": "search_notes", "arguments": { "query": "note", "limit": 5 }, "save": { "note_id": "/items/0/id" } },
+  { "tool": "get_note", "arguments": { "note_id": "${note_id}" } }
+] }</code></pre>
+<p>Then call the failed ones again and let the later stages use the new answers:</p>
+<pre><code>./mcpa smoke my-server --retry
+./mcpa negative my-server
+./mcpa pagination my-server
+./mcpa report my-server</code></pre></li>
+
+<li><b>Optional: a reader's judgement, and a model using the tools</b>
+<pre><code>./mcpa review my-server --worksheet</code></pre>
+<p>This writes a worksheet that a person or a coding agent fills in. Nothing is sent to the server or to a model.</p>
+<p>To use a model, the policy's <code>llm.mode</code> must allow it: <code>metadata</code> for <code>review</code>, <code>results</code> for <code>eval</code>. The model is reached through an OpenAI-compatible endpoint, OpenRouter by default. Both commands cost money; <code>--estimate</code> shows the size first and sends nothing.</p>
+<pre><code>export OPENROUTER_API_KEY=...
+./mcpa review my-server --estimate
+./mcpa eval my-server --estimate
+./mcpa eval my-server --model &lt;model id&gt; --runs 3</code></pre>
+<p>In <code>eval</code> the model finds tools as a client with a large catalogue does: it sees each name and the first sentence of the description, and loads full definitions with a search. <code>--tools all</code> sends every definition with every request instead.</p>
+<p>A target can carry its own model settings in the policy: <code>llm.base_url</code> pins the endpoint, <code>llm.api_key_env</code> names the environment variable that holds its key (the name, never the key), <code>llm.model</code> is the model when the run names none, and <code>llm.headers</code> adds headers a gateway asks for.</p></li>
+
+<li><b>Optional: check your own style guide</b>
+<p>If the server has house rules for what a model sees, such as a name form or a shared vocabulary, write them into <code>targets/my-server/style.md</code>: a block of rules, each naming a generic check and giving it its data. <code>targets/stub/style.md</code> is an example.</p>
+<pre><code>./mcpa style my-server</code></pre>
+<p>A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY. Violations are counted apart from errors, warnings and notes. A rule can carry <code>"questionable"</code> with a sentence on why it, or its level, is in doubt: it is still checked, and the report marks it and counts its violations apart.</p></li>
+
+<li><b>Keep it current</b>
+<pre><code>./mcpa snapshot my-server
+./mcpa diff my-server
+./mcpa monitor my-server --hours 1</code></pre>
+<p>Servers change their tools without notice. A later snapshot lets <code>diff</code> show what was added, removed, renamed or changed. Write what a run taught into the target's skills and the "Known" section of its policy, so the next run and the agents that use the server start from there.</p></li>
+</ol>
+
+<h2>When something looks wrong</h2>
+<table>
+<tr><th>What you see</th><th>What it means and what to do</th></tr>
+<tr><td><code>no snapshot of &lt;id&gt;/&lt;endpoint&gt;</code></td><td>Nothing has been captured yet. Run <code>./mcpa snapshot &lt;id&gt;</code>.</td></tr>
+<tr><td>every tool is <code>not_called</code></td><td>The policy allows none. <code>./mcpa policy &lt;id&gt;</code> gives the reason for each tool.</td></tr>
+<tr><td>a stage says "not run" although it ran</td><td>It ran on another day. Pass that day's <code>--date</code>, or run it again today.</td></tr>
+<tr><td>a call fails with an authorization error</td><td><code>./mcpa auth &lt;id&gt; status</code>, then <code>refresh</code> or <code>login</code>.</td></tr>
+<tr><td>the policy is rejected for an unknown key</td><td>Intended: a misspelled key must not open anything. Check the spelling.</td></tr>
+<tr><td>many tools "refused a guessed call"</td><td>The schema did not give enough to build a valid call. Add fixtures (step 6).</td></tr>
+</table>
+<p class=next>Next: <a href="report.html">The report</a></p>
+</main>
+<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+</body>
+</html>

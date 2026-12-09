@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The report · mcp-analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html" aria-current=page>The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<main>
+<h1>The report</h1>
+<p class="lead">One self-contained HTML file per build. It is ordered for a first reader: what ran, what to do next, then the detail.</p>
+
+<h2>The parts</h2>
+<table>
+<tr><th>Part</th><th>What it answers</th></tr>
+<tr><td>Summary</td><td>Counts of findings and affected tools, and which stages ran. Each card links to its part.</td></tr>
+<tr><td>What to do next</td><td>Numbered steps with the commands to run, worked out from this report's data.</td></tr>
+<tr><td>Findings</td><td>One row per rule. Open a row for why it matters, what to change and every tool it was seen on.</td></tr>
+<tr><td>Tool overlap</td><td>Tools that could answer the same request: a count from the words beside a reviewer's judgement.</td></tr>
+<tr><td>Style guide</td><td>Only with a <code>style.md</code>: one row per rule of the target's own guide, and the tools that depart.</td></tr>
+<tr><td>Each stage in numbers</td><td>How the calls went, how wrong calls were answered, how paging behaves.</td></tr>
+<tr><td>Policy in force</td><td>What the analyzer was allowed to do, and the gate's reason for every tool it did not call.</td></tr>
+<tr><td>Every tool</td><td>One row per tool: gate decision, smoke result, wrong calls accepted, links to its findings.</td></tr>
+</table>
+
+<h2>Summary</h2>
+<p>The cards count errors, warnings and notes with their share of all findings, the tools with an error or warning, the tools that answered a call, the stages that ran, and style violations if the target has a style guide. Each card is a link to the part with the detail; a severity card also filters the findings to that severity. Point at a stage mark to see what that stage did.</p>
+<p>In the table of stages, "none found" means the checks that stage made found nothing. It is not a pass of the server: a stage sees only what it checks, a stage marked "partly" left tools or checks out, and a stage that did not run knows nothing.</p>
+
+<h2>What to do next</h2>
+<p>The steps are derived from the data: tools that look risky and are not denied, errors and the most widespread warnings, tools that need working arguments, stages that have not run, and how to keep the analysis current. The <code>report</code> command prints the same steps on the console.</p>
+<figure><img src="img/report-next.png" alt="The What to do next part of a report: numbered steps in three groups, each with a short explanation and the commands to run." width="1200" height="900">
+<figcaption>Steps are grouped: act on what was found, complete the analysis, keep it current.</figcaption></figure>
+
+<h2>Findings</h2>
+<p>A finding is one rule on one tool, or on the endpoint as a whole. A listing of a hundred tools raises the same rule many times, so the report shows one row per rule with the number of tools, and the tools inside.</p>
+<table>
+<tr><th>Severity</th><th>Meaning</th></tr>
+<tr><td><span class="sev error">error</span></td><td>Broken or unsafe. Fix it, or keep agents away from it.</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Likely to make an agent call wrongly or misread an answer.</td></tr>
+<tr><td><span class="sev note">note</span></td><td>Good to know. Costs clarity or tokens, seldom breaks anything.</td></tr>
+</table>
+<p>An open row has three explanations: why it matters, what to change if you run the server, and what to do if you only use it. Then every tool the rule was seen on, with the evidence.</p>
+<figure><img src="img/report-findings.png" alt="The Findings part of a report: a filter bar, then rule rows grouped under The listing, with one error row open showing why it matters and where it was seen." width="1200" height="1080">
+<figcaption>Rows can be filtered by tool, rule and severity. Errors are open from the start.</figcaption></figure>
+
+<h3>Groups</h3>
+<table>
+<tr><th>Group</th><th>How it was found</th></tr>
+<tr><td>The listing</td><td>Read from the snapshot. Nothing was called.</td></tr>
+<tr><td>The protocol</td><td>Protocol methods were sent. No real tool was called.</td></tr>
+<tr><td>The tools, when called</td><td>Measured by calling tools through the policy gate.</td></tr>
+<tr><td>Judgements of the listing</td><td>Opinions of a reviewer, each with a quote. Another reviewer may disagree.</td></tr>
+<tr><td>A model using the tools</td><td>What a model did when it was given tasks and the tools.</td></tr>
+</table>
+
+<h2>Tool overlap</h2>
+<p>Two tools that could answer the same request leave a model little to choose by. The report sets two measures side by side, one row per tool: a count from the words (how close the description and the parameter names are to those of another tool, no model), and the judgement of a reviewer who read the listing. A tool named by both is the strongest case. The count misses tools that do the same thing in other words, and the judgement is an opinion; until a review has run, only the measured column is filled. The review also asks the reviewer about each pair the count names, so a pair it sees no overlap in carries its reason: what tells the two tools apart.</p>
+
+<h2>Style guide</h2>
+<p>A target can carry its owner's own rules in <code>style.md</code>: name forms, a shared vocabulary for arguments, banned words, required annotations, the shape of results. Each rule names a generic check and gives it its data. A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY. Violations have their own part of the report and are counted apart from errors, warnings and notes: a guide is a convention, and a tool name in another form breaks nothing by itself.</p>
+<p>The report then has a "Style guide" part with one row per rule: its level, how it was checked (from the listing, by calling, by the analyzer's own rules, by a reader), and how many tools depart from it, then one row per rule that is not followed. A guide can mark a rule of its own as questionable, with the reason; the report shows the reason, lists those rules in a table of their own and counts their violations apart. A rule with no check is listed as not checked, which is not a pass.</p>
+<pre><code>./mcpa style my-server</code></pre>
+
+<h2>What a report never shows</h2>
+<p>The content of a tool result. A report holds counts, the shape of results, text of the listing quoted as evidence, and error messages with tokens, mail addresses and long identifiers removed.</p>
+
+<h2>Findings as data</h2>
+<pre><code>./mcpa findings my-server --severity warning
+./mcpa findings my-server --style</code></pre>
+<p>This prints every finding as one JSON line, or with <code>--style</code> every style violation, to hand to the server's owner or to another tool. Findings are recomputed from the stored records each time, so a number in a report is never typed by hand.</p>
+<p class=next>Next: <a href="safety.html">Policy and safety</a></p>
+</main>
+<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+</body>
+</html>

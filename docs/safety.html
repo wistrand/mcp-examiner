@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy and safety · mcp-analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html" aria-current=page>Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<main>
+<h1>Policy and safety</h1>
+<p class="lead">Analysing a server means sending it requests, and some tools write, send or cost money. Each target has a policy that says what may be done, and the analyzer enforces it in one place.</p>
+
+<h2>The policy</h2>
+<p><code>targets/&lt;id&gt;/policy.md</code> has two halves. A JSON block at the top is enforced. The prose below it is for people and agents: who owns the server, who agreed to the analysis, why each setting is what it is.</p>
+<pre><code>"calls": { "mode": "read-only", "allow": [], "deny": ["delete_*"], "max_calls": 200 },
+"data":  { "classification": "confidential", "store_results": "shape", "redact_tools": [] },
+"llm":   { "mode": "off" }</code></pre>
+
+<h2>Which tools are called</h2>
+<table>
+<tr><th><code>calls.mode</code></th><th>Tools that are called</th></tr>
+<tr><td><code>none</code></td><td>none; this is the default</td></tr>
+<tr><td><code>read-only</code></td><td>tools the server marks <code>readOnlyHint</code>, and those in <code>calls.allow</code></td></tr>
+<tr><td><code>listed</code></td><td>only those in <code>calls.allow</code></td></tr>
+</table>
+<p><code>calls.deny</code> wins over everything, including <code>calls.allow</code> and annotations. <code>readOnlyHint</code> is the server's own claim. A rule flags tools that are marked read-only and named like a write, and the report's first step names them.</p>
+<p>Some servers have one tool that runs many operations, chosen by an argument. The policy can judge each call of such a tool by that argument, with its own allow and deny patterns.</p>
+<pre><code>./mcpa policy my-server</code></pre>
+<p>This shows the decision and the reason for every listed tool before anything is called.</p>
+
+<h2>The gate</h2>
+<p>Every message to a server goes through one function. Lifecycle and list methods pass. A tool call is checked against the policy, counted against <code>calls.max_calls</code> and spaced by <code>calls.min_interval_ms</code>. No other code opens a connection, so there is no path around the policy. This holds for a model in an eval too: it is offered only the tools the gate allows, and each call it makes passes the gate again.</p>
+
+<h2>Failing closed</h2>
+<ul>
+<li>A missing key means the restrictive value.</li>
+<li>An unknown key is an error, so a typo cannot open anything.</li>
+<li>A new target allows no calls, stores only shapes and sends nothing to a model.</li>
+</ul>
+
+<h2>What is stored</h2>
+<table>
+<tr><th><code>data.store_results</code></th><th>What a record keeps of a result</th></tr>
+<tr><td><code>shape</code></td><td>the structure only: paths and types; this is the default</td></tr>
+<tr><td><code>redacted</code></td><td>the structure with every value replaced</td></tr>
+<tr><td><code>full</code></td><td>the result</td></tr>
+</table>
+<p>Status, timing, size and the result's shape are kept in every mode; the report needs nothing else. Tools matching <code>data.redact_tools</code> are always stored redacted, arguments included. Error messages are scrubbed of things that look like tokens, mail addresses and long identifiers, and under <code>shape</code> they are not stored.</p>
+
+<h2>Models</h2>
+<table>
+<tr><th><code>llm.mode</code></th><th>What may be sent to a model</th></tr>
+<tr><td><code>off</code></td><td>nothing; this is the default</td></tr>
+<tr><td><code>metadata</code></td><td>the tool listing, for <code>review</code></td></tr>
+<tr><td><code>results</code></td><td>the listing and tool results, for <code>eval</code></td></tr>
+</table>
+<p><code>llm.base_url</code> pins the provider. A run stops when <code>llm.max_tokens_per_run</code> is spent. <code>--estimate</code> shows the size of a run and sends nothing.</p>
+
+<h2>Secrets</h2>
+<p>OAuth tokens are stored under <code>~/.config/mcp-analyzer/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>
+<p class=next>Next: <a href="layout.html">Files and options</a></p>
+</main>
+<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+</body>
+</html>

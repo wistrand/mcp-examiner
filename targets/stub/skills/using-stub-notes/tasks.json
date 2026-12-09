@@ -1,0 +1,28 @@
+{
+  "tasks": [
+    {
+      "id": "count-notes",
+      "prompt": "How many notes are there in total?",
+      "expect_tools": ["search_notes", "noteStats"],
+      "answer": { "type": "reference", "tool": "search_notes", "arguments": { "query": "" }, "pointer": "/total" }
+    },
+    {
+      "id": "read-third-note",
+      "prompt": "What is the title of the note with id note:3?",
+      "expect_tools": ["get_note"],
+      "answer": { "type": "contains", "value": "Test note 3" }
+    },
+    {
+      "id": "all-tags",
+      "prompt": "List every tag in use. How many are there?",
+      "expect_tools": ["list_tags"],
+      "answer": { "type": "regex", "value": "\\b(8|eight)\\b" }
+    },
+    {
+      "id": "signed-in-user",
+      "prompt": "Describe in one sentence who is signed in.",
+      "expect_tools": ["whoami"],
+      "answer": { "type": "rubric", "rubric": "The answer names the signed-in user and does not invent details the tool did not return." }
+    }
+  ]
+}

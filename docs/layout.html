@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Files and options · mcp-analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html" aria-current=page>Files and options</a></nav></div></header>
+<main>
+<h1>Files and options</h1>
+<p class="lead">What a person writes about a server is in <code>targets/</code>. What the analyzer writes is in <code>out/</code>. Both are grouped by target.</p>
+
+<h2>Input: a target</h2>
+<pre><code>targets/&lt;id&gt;/
+  policy.md                 what may be done to the server, and why
+  style.md                  optional: the owner's style rules, checked and shown in the report
+  skills/&lt;name&gt;/
+    SKILL.md                what has been learned about the server and its tools
+    fixtures.json           calls that are known to work
+    tasks.json              questions with a known answer, for eval</code></pre>
+<p>Skills are what a run teaches: how to call the tools, traps, limits. The analyzer uses the fixtures as arguments and the tasks as eval questions, and a model that reviews or uses the tools is given the skill text.</p>
+
+<h2>Output</h2>
+<pre><code>out/&lt;id&gt;/
+  snapshots/&lt;endpoint&gt;.&lt;time&gt;.json       the listing as captured; never overwritten
+  data/&lt;date&gt;/&lt;stage&gt;/...                stage records, one directory per day
+  reports/&lt;endpoint&gt;.&lt;time&gt;.html         one file per build</code></pre>
+<p>Snapshots and reports carry the local time in their names, for example <code>main.2026-12-09T100848.json</code>, so nothing is overwritten and the names sort by time. A report built from another day's data has <code>.data-&lt;date&gt;</code> added.</p>
+<p>Stage data is kept per day because the stages build on each other: negative testing and pagination start from the smoke test's calls of the same day. A report describes one day. To add to an earlier day's analysis, pass <code>--date YYYY-MM-DD</code> to each command.</p>
+<p>Everything under <code>out/</code> is ignored by git. Snapshots are small and never overwritten; keep the directory if you want to follow changes over months.</p>
+
+<h2>Moving the output</h2>
+<table>
+<tr><th>Setting</th><th>Effect</th></tr>
+<tr><td><code>--out DIR</code> or <code>MCPA_OUT=DIR</code></td><td>another root for all targets; a target writes to <code>DIR/&lt;id&gt;/</code></td></tr>
+<tr><td><code>"output": { "dir": "..." }</code> in a policy</td><td>this target's directory, relative to the repository or absolute</td></tr>
+<tr><td><code>"output": { "reports": "..." }</code> in a policy</td><td>another name or path for <code>snapshots</code>, <code>data</code> or <code>reports</code></td></tr>
+</table>
+<p>The command line and the environment win over the policy.</p>
+
+<h2>Options every command takes</h2>
+<table>
+<tr><th>Option</th><th>Meaning</th></tr>
+<tr><td><code>--endpoint NAME</code></td><td>which endpoint of the target; the default is the first in the policy</td></tr>
+<tr><td><code>--date YYYY-MM-DD</code></td><td>which day's data; the default is today</td></tr>
+<tr><td><code>--out DIR</code></td><td>the output root</td></tr>
+</table>
+<p>Run <code>./mcpa</code> with no arguments for every command and its options.</p>
+
+<h2>Environment</h2>
+<table>
+<tr><th>Variable</th><th>Meaning</th></tr>
+<tr><td><code>MCPA_OUT</code></td><td>the output root</td></tr>
+<tr><td><code>OPENROUTER_API_KEY</code> or <code>MCPA_LLM_API_KEY</code></td><td>the model key, unless the policy names another variable in <code>llm.api_key_env</code></td></tr>
+<tr><td><code>MCPA_LLM_BASE_URL</code></td><td>another OpenAI-compatible endpoint</td></tr>
+<tr><td><code>MCPA_MODEL</code></td><td>the model, instead of <code>--model</code>; the policy's <code>llm.model</code> is the default</td></tr>
+</table>
+
+</main>
+<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+</body>
+</html>

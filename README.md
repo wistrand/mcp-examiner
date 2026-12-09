@@ -1,0 +1,433 @@
+# mcp-analyzer
+
+Analyzes any MCP (Model Context Protocol) server: listing, protocol, tools. It reads
+the tool listing, checks the protocol, calls the tools that are safe to call, repeats
+those calls with one mistake at a time, and writes one HTML report that says what was
+found, why it matters and what to do next.
+
+The analyzer knows nothing about any particular server. Everything specific to a
+server lives in a target directory: a policy that says what may be done to it, and
+skills that hold what has been learned about it.
+
+## What a run gives you
+
+- A report under `out/<target>/reports/`. One self-contained file; open it in a
+  browser. Each build is a new file named by the time it was built.
+- Findings. Each one is a rule that fired on a tool, with a severity (`error`,
+  `warning`, `note`) and an explanation for the server's owner and for someone who
+  only uses the server.
+- Style violations, if the target has a style guide: the tools that depart from
+  the owner's own rules. They are counted apart from findings.
+- A snapshot of the tool listing each time one is captured, so that a later run can
+  show what changed.
+
+## Requirements
+
+Node 26 or later. There is no build step and no runtime dependency: Node runs the
+TypeScript sources directly.
+
+`npm install` is needed only for `npm run typecheck`.
+
+## Try it first on the bundled server
+
+The repository holds a small MCP server with planted defects, and a target for it.
+The server is started as a local child process. Nothing leaves the machine.
+
+```
+./mcpa run stub
+```
+
+This takes a few seconds and prints one block per stage:
+
+```
+== snapshot
+8 tools -> out/stub/snapshots/main.<date>T<time>.json
+
+== conformance
+warning  capability-served-not-declared             1
+...
+== smoke
+[  1/9]    0.00s ok              search_notes
+[  8/9]        - not_called      delete_note  calls.deny matches (delete_*)
+...
+== report
+24 findings: 2 errors, 8 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.<date>T<time>.html
+
+What to do next (the report says why):
+  1. Read the 2 errors first
+  ...
+```
+
+| Stage       | What happens                                                                                   |
+|-------------|------------------------------------------------------------------------------------------------|
+| snapshot    | asks the server for its tools, prompts and resources and stores the answer                     |
+| conformance | sends protocol methods and checks the answers against the MCP specification                    |
+| lint        | checks the stored listing against static rules; nothing is sent                                |
+| smoke       | calls each tool the policy allows once, with arguments that should work                        |
+| negative    | repeats each call that answered, with one mistake at a time, and records how the server reacts |
+| pagination  | for tools with a page size: asks for a small, a larger and an oversize page                    |
+| style       | checks the listing and the results against the target's own `style.md`, if it has one          |
+| report      | recomputes all findings from the stored records and writes the HTML page                       |
+
+Open the report file the last line names. The stub's policy and skills in `targets/stub/`
+are a worked example of everything described below.
+
+Two more targets are bundled as examples of a real, public server that needs no
+login: `microsoft-learn` and `aws-knowledge`. Their policies allow no tool call, so
+only the stages that read the listing run. These are other people's services: keep
+it that way unless you have a reason, and read the policy first.
+
+```
+./mcpa run microsoft-learn --steps snapshot,conformance,lint,report
+```
+
+`everything` is the MCP project's reference server, run over stdio with `npx`. It
+is a real server on your own machine, so its policy allows the read-only tools and
+every mechanical stage runs. The first command downloads the package from npm:
+
+```
+./mcpa run everything
+```
+
+## Reading the report
+
+The page has up to eight parts, in this order.
+
+| Part                  | What it answers                                                                                  |
+|-----------------------|--------------------------------------------------------------------------------------------------|
+| Summary               | Counts of findings and affected tools, and which stages ran. Each card links to its part.        |
+| What to do next       | Numbered steps with the commands to run, worked out from this report's data.                     |
+| Findings              | One row per rule. Open a row for why it matters, what to change and every tool it was seen on.   |
+| Tool overlap          | Tools that could answer the same request: a count from the words beside a reviewer's judgement.  |
+| Style guide           | Only with a `style.md`: one row per rule of the target's own guide, and the tools that depart.    |
+| Each stage in numbers | What each stage measured: how the calls went, how wrong calls were answered, how paging behaves. |
+| Policy in force       | What the analyzer was allowed to do, and the gate's reason for every tool it did not call.       |
+| Every tool            | One row per tool: gate decision, smoke result, wrong calls accepted, links to its findings.      |
+
+Findings are grouped by how they were found: read from the listing, seen in the
+protocol, measured by calling tools, judged by a reviewer, or seen while a model used
+the tools. Judgements are opinions and are kept apart from measurements.
+
+In the table of stages, "none found" means the checks that stage made found
+nothing. It is not a pass of the server: a stage sees only what it checks, a stage
+marked "partly" left tools or checks out, and a stage that did not run knows
+nothing. The snapshot only stores the listing and checks nothing itself.
+
+Severity means the same everywhere:
+
+| Severity | Meaning                                                       |
+|----------|---------------------------------------------------------------|
+| error    | broken or unsafe; fix it, or keep agents away from it         |
+| warning  | likely to make an agent call wrongly or misread an answer     |
+| note     | good to know; costs clarity or tokens, seldom breaks anything |
+
+Style violations are not findings and have no severity. Each carries the level of
+the rule it departs from: MUST, SHOULD or MAY. They are listed in the "Style guide"
+part and counted on their own card in the summary.
+
+"Tool overlap" sets two measures side by side, one row per tool. The measured one
+counts words: how close a tool's description and parameter names are to those of
+another tool. No model is used, and tools that do the same thing in other words are
+missed. The judged one is what a reviewer said after reading the listing (step 7);
+until a review has run, only the measured column is filled. A tool named by both is
+the strongest case. The review also asks the reviewer about each pair the count names,
+so a pair it sees no overlap in carries its reason: what tells the two tools apart, or that they are variants of one tool for another kind of object.
+`./mcpa review my-server --pairs` asks only that and adds it to the judgements of the
+date.
+
+Start with "What to do next". The `report` command prints the same steps on the
+console. The report shows counts, shapes and scrubbed messages, never the content of
+a tool result.
+
+## Analyzing your own server
+
+Each step says what is sent to the server. Until step 4 no tool is called.
+
+### 1. Create the target
+
+```
+./mcpa new my-server
+```
+
+This copies `targets/_template/` to `targets/my-server/`. The new policy allows
+nothing: no tool calls, only the shape of results stored, nothing sent to a model.
+
+For a server whose name, endpoints or tool listing should not be committed, use
+`./mcpa new my-server --local`. The target then lives in `targets-local/`, which git
+ignores. Every command works the same. Output under `out/` is never committed, for
+any target.
+
+### 2. Point it at the server
+
+Edit the block at the top of `targets/my-server/policy.md`:
+
+```json
+"endpoints": { "main": { "transport": "streamable-http", "url": "https://mcp.example.com/mcp" } },
+"auth": { "method": "oauth" },
+```
+
+The ways to reach a server:
+
+| Server                          | In the policy                                                                                  |
+|---------------------------------|------------------------------------------------------------------------------------------------|
+| local, started as a process     | `"transport": "stdio"` with `"command": ["node", "server.js"]`; `"auth": { "method": "none" }` |
+| over HTTP, no login             | `"transport": "streamable-http"` with a `"url"`; `"auth": { "method": "none" }`                |
+| over HTTP, a fixed bearer token | `"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }`                               |
+| over HTTP, a fixed header       | on the endpoint: `"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }`                             |
+| over HTTP, OAuth                | `"auth": { "method": "oauth" }`, then log in as below                                          |
+
+The policy names an environment variable, never the token or key itself; set the
+variable in the shell that runs `./mcpa`. A header from `headers_env` can be combined
+with any `auth.method`. A stdio server is started from the repository root with a
+small environment; pass more with `"env": { "NAME": "value" }` on the endpoint, where
+`"$env:NAME"` as the value takes it from your shell. Every key is described in
+[agent_docs/design-target-policy.md](agent_docs/design-target-policy.md).
+
+For OAuth, log in once. A browser opens; the tokens are stored under
+`~/.config/mcp-analyzer/`, outside the repository.
+
+```
+./mcpa auth my-server login
+```
+
+Fill in the prose sections of the policy as well: who owns the server, who agreed to
+the analysis, which account is used. The next person to run it reads that first.
+
+### 3. Look without calling anything
+
+```
+./mcpa run my-server
+```
+
+With `calls.mode` still `none`, this captures the listing, checks the protocol and
+runs the static rules. The smoke, negative and pagination stages print `not_called`
+for every tool and call nothing. The report already holds the findings on names,
+descriptions, schemas and annotations.
+
+### 4. Decide what may be called
+
+```
+./mcpa policy my-server
+```
+
+This lists every tool with the gate's decision and its reason. Then set `calls` in
+the policy:
+
+```json
+"calls": { "mode": "read-only", "allow": [], "deny": ["delete_*", "send_*"] },
+```
+
+| `calls.mode` | Tools that are called                                             |
+|--------------|-------------------------------------------------------------------|
+| `none`       | none                                                              |
+| `read-only`  | tools the server marks `readOnlyHint`, and those in `calls.allow` |
+| `listed`     | only those in `calls.allow`                                       |
+
+`calls.deny` wins over everything. `readOnlyHint` is the server's own claim, so read
+the descriptions and deny every tool that writes, sends or costs money, whatever its
+annotations say. The report's first step names tools that are marked read-only and
+named like a write. Run `./mcpa policy my-server` again to check the patterns match.
+
+Set `data.store_results` at the same time. `shape` keeps only the structure of a
+result, `redacted` keeps the structure with the values replaced, `full` keeps the
+result. Stage data stays out of git in every mode.
+
+### 5. Call the tools
+
+```
+./mcpa run my-server
+```
+
+A new snapshot is captured and the dynamic stages now do their work. Smoke
+takes arguments from fixtures, then from schema examples, defaults and enum members,
+and last from a guess. A call refused on guessed arguments is not counted against the
+server.
+
+### 6. Give tools arguments that work
+
+The report lists the tools that did not answer. Try a call by hand, through the same
+gate:
+
+```
+./mcpa call my-server search_notes --args '{"query": "note", "limit": 5}'
+```
+
+Write each working call into `fixtures.json` in `targets/my-server/skills/`. A
+fixture can save a value from its result for a later one:
+
+```json
+{ "calls": [
+  { "tool": "search_notes", "arguments": { "query": "note", "limit": 5 }, "save": { "note_id": "/items/0/id" } },
+  { "tool": "get_note", "arguments": { "note_id": "${note_id}" } }
+] }
+```
+
+Then call the ones that failed again and let the later stages use the new answers:
+
+```
+./mcpa smoke my-server --retry
+./mcpa negative my-server
+./mcpa pagination my-server
+./mcpa report my-server
+```
+
+The format is in
+[agent_docs/design-target-skills.md](agent_docs/design-target-skills.md).
+
+### 7. Optional: have the listing judged, and let a model use the tools
+
+`review` asks questions that rules cannot answer: is the purpose of each tool clear,
+do tools overlap, are side effects stated. Nothing is sent to the server.
+
+```
+./mcpa review my-server --worksheet
+```
+
+With `--worksheet` nothing is sent to a model either. The command writes a file that
+a person or a coding agent fills in; run `report` again afterwards.
+
+To use a model, the policy's `llm.mode` must allow it: `metadata` for `review`,
+`results` for `eval`. The model is reached through an OpenAI-compatible chat
+completions endpoint, OpenRouter by default. Both commands cost money; `--estimate`
+shows the size first and sends nothing.
+
+```
+export OPENROUTER_API_KEY=...
+./mcpa review my-server --estimate
+./mcpa review my-server --model <model id>
+./mcpa eval my-server --estimate
+./mcpa eval my-server --model <model id> --runs 3
+```
+
+`eval` gives a model the questions in the target's `tasks.json` and the tools, through
+the policy gate, and grades the answers. By default the model finds tools as a client
+with a large catalogue does: it sees each name and the first sentence of the
+description, and loads full definitions with a search (`--tools search`). `--tools
+all` sends every definition with every request instead. `MCPA_LLM_BASE_URL`,
+`MCPA_LLM_API_KEY` and `MCPA_MODEL` override the defaults.
+
+A target can carry its own model settings in the policy: `llm.base_url` pins the
+endpoint, `llm.api_key_env` names the environment variable that holds its key (the
+name, never the key), `llm.model` is the model when the run names none, and
+`llm.headers` adds headers a gateway asks for (`"$env:NAME"` reads a variable).
+
+```json
+"llm": { "mode": "metadata", "base_url": "https://gateway.example/v1", "api_key_env": "MY_GATEWAY_KEY",
+         "model": "<model id>", "headers": { "X-Gateway-Category": "safe" } }
+```
+
+### 8. Optional: check your own style guide
+
+If the server's owner has rules for names, descriptions, arguments, results and
+vocabulary, write them into `targets/my-server/style.md`: a JSON block of rules
+and the guide as prose. Each rule names a generic check and gives it its data.
+
+```json
+{ "id": "name-length", "level": "must", "check": "tool-name-max", "max": 64,
+  "title": "The name is 64 characters or fewer", "why": "Model APIs refuse longer names." }
+```
+
+```
+./mcpa style my-server
+```
+
+A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY after
+the rule. Violations are counted apart from errors, warnings and notes: a guide is a
+convention, and a tool name in another form breaks nothing by itself. The report gets
+a "Style guide" part with one row per rule: how it was checked and how many tools
+depart from it. `./mcpa findings my-server --style` prints them. A rule can carry
+`"questionable"` with a sentence on why it, or its level, is in doubt; it is still
+checked, and the report marks it and counts its violations apart. Rules that need a
+reader are added to the review worksheet. `targets/stub/style.md` is an example, and
+the format is in
+[agent_docs/design-target-style.md](agent_docs/design-target-style.md).
+
+### 9. Keep it current
+
+Servers change their tools without notice.
+
+```
+./mcpa snapshot my-server
+./mcpa diff my-server
+./mcpa monitor my-server --hours 1
+```
+
+A later snapshot lets `diff` show what was added, removed, renamed or
+changed. `monitor` polls the tool list for a while and records what moves.
+
+Write what a run taught into `targets/my-server/skills/` and the "Known" section of
+the policy: working calls, traps, limits. The next run and the agents that use the
+server start from there.
+
+## What each command sends
+
+| Command                                       | To the server                                         | To a model                               |
+|-----------------------------------------------|-------------------------------------------------------|------------------------------------------|
+| `snapshot`, `monitor`                         | list methods                                          | nothing                                  |
+| `lint`, `style`, `diff`, `report`, `findings` | nothing                                               | nothing                                  |
+| `conformance`                                 | protocol methods, one unknown tool name               | nothing                                  |
+| `smoke`, `negative`, `pagination`, `call`     | tool calls the policy allows                          | nothing                                  |
+| `review --worksheet`                          | nothing                                               | nothing                                  |
+| `review`                                      | nothing                                               | the tool listing                         |
+| `eval`                                        | tool calls a model chooses, if the policy allows them | the listing, the skills and tool results |
+
+Run `./mcpa` with no arguments for every command and option.
+
+## Safety defaults
+
+- A new policy allows nothing. A missing key means the restrictive value, and an
+  unknown key is an error, so a typo cannot open anything.
+- Every message to a server passes one gate that applies the policy. `calls.deny`
+  wins over `calls.allow` and over annotations.
+- Tokens and API keys are read from the environment or from
+  `~/.config/mcp-analyzer/`. They never enter the repository or a record.
+- Error messages are scrubbed of things that look like tokens, mail addresses and
+  long identifiers before they are stored. Under `shape` they are not stored.
+- Nothing is sent to a model unless `llm.mode` allows it.
+
+## Where things go
+
+| Path                                        | Holds                                                                         |
+|---------------------------------------------|-------------------------------------------------------------------------------|
+| `targets/<id>/policy.md`                    | what may be done to the server, and why                                       |
+| `targets/<id>/style.md`                     | optional: the owner's style rules, checked by `style` and shown in the report |
+| `targets/<id>/skills/<name>/`               | knowledge about the server, fixtures, eval tasks                              |
+| `out/<id>/snapshots/<endpoint>.<time>.json` | the listing as captured; never overwritten                                    |
+| `out/<id>/data/<date>/<stage>/`             | stage records                                                                 |
+| `out/<id>/reports/<endpoint>.<time>.html`   | a report per build                                                            |
+| `~/.config/mcp-analyzer/`                   | OAuth tokens, outside the repository                                          |
+
+Everything the analyzer writes about a target is under `out/<id>/`. Snapshots and
+reports carry the local time in their names (`2026-12-09T100848`), so nothing is
+overwritten and the names sort by time. A report built from another day's data has
+`.data-<date>` added.
+
+To put the output elsewhere:
+
+| Setting                          | Effect                                                                 |
+|----------------------------------|------------------------------------------------------------------------|
+| `--out DIR` or `MCPA_OUT=DIR`    | another root for all targets; a target writes to `DIR/<id>/`           |
+| `"output": { "dir": "..." }`     | in a policy: this target's directory, relative to the repository       |
+| `"output": { "reports": "..." }` | in a policy: another name or path for `snapshots`, `data` or `reports` |
+
+The command line and the environment win over the policy.
+
+Stage data is kept per day, and a report describes one day. To add to an earlier
+day's analysis, pass `--date YYYY-MM-DD` to each command. A target with several
+endpoints takes `--endpoint NAME`; the default is the first one in the policy.
+
+## When something looks wrong
+
+| What you see                              | What it means and what to do                                                 |
+|-------------------------------------------|------------------------------------------------------------------------------|
+| `no snapshot of <id>/<endpoint>`          | Nothing has been captured yet. Run `./mcpa snapshot <id>`.                   |
+| every tool is `not_called`                | The policy allows none. `./mcpa policy <id>` gives the reason for each tool. |
+| a stage says "not run" although it ran    | It ran on another day. Pass that day's `--date`, or run it again today.      |
+| a call fails with an authorization error  | `./mcpa auth <id> status`, then `refresh` or `login`.                        |
+| the policy is rejected for an unknown key | Intended: check the spelling against the key table in the policy design doc. |
+| many tools "refused a guessed call"       | The schema did not give enough to build a valid call. Add fixtures (step 6). |
+| `npm run typecheck` cannot find `tsc`     | Run `npm install` once.                                                      |
+
+## For agents
+
+See [CLAUDE.md](CLAUDE.md).

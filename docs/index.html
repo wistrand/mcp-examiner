@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overview · mcp-analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<main>
+<h1>Analyze any MCP server: listing, protocol, tools</h1>
+<p class="lead">mcp-analyzer reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
+
+<pre><code>./mcpa run stub</code></pre>
+<p>That command analyses a small server bundled with the repository. It runs locally, takes a few seconds and needs no account.</p>
+
+<figure><img src="img/report-summary.png" alt="The top of a report: tiles with counts of errors, warnings and notes with their share of all findings, rings for affected tools and answered calls, a mark per stage, a count of style violations, and a table of the stages that ran." width="1200" height="1160">
+<figcaption>The top of a report. Every stage is listed with what it did on that day. A stage that did not run is shown as such; it is not a pass.</figcaption></figure>
+
+<h2>What it looks at</h2>
+<p>Five levels, ordered by how much they touch the server and how much they cost. Each can run alone.</p>
+<table>
+<tr><th>Level</th><th>What is done</th><th>Sent to the server</th><th>Needs a model</th></tr>
+<tr><td>Static</td><td>The listing is captured and checked against rules: names, descriptions, schemas, annotations, signs of prompt injection, tools that read alike. Two captures are compared.</td><td>list methods</td><td>no</td></tr>
+<tr><td>Conformance</td><td>Protocol methods are checked against the MCP specification, and the login metadata is read.</td><td>protocol methods</td><td>no</td></tr>
+<tr><td>Dynamic</td><td>Each allowed tool is called once with valid arguments, then with one mistake at a time. Paging is probed. The tool list is watched for changes.</td><td>tool calls the policy allows</td><td>no</td></tr>
+<tr><td>Review</td><td>A reader judges what rules cannot: is the purpose clear, do tools overlap, are side effects stated.</td><td>nothing</td><td>a model, or a person fills in a worksheet</td></tr>
+<tr><td>Eval</td><td>A model answers questions with the tools and the answers are graded.</td><td>tool calls a model chooses, gated</td><td>yes</td></tr>
+</table>
+
+<h2>What makes it different</h2>
+<ul class="cards">
+<li><b>It knows no server</b><span>Everything about a server is data in a target directory: a policy and skills. The code is the same for every server.</span></li>
+<li><b>A policy decides every call</b><span>A new target allows nothing. Every message to the server passes one gate, and a deny pattern wins over everything.</span></li>
+<li><b>Measurements and opinions stay apart</b><span>A rule gives the same finding on the same listing. A model's judgement does not, so it is reported separately and names its source.</span></li>
+<li><b>The report says what to do</b><span>Each finding explains why it matters for the server's owner and for someone who only uses the server. The next steps come with commands.</span></li>
+<li><b>Results stay private</b><span>A report shows counts, shapes and scrubbed messages, never the content of a result. What is stored is set per target.</span></li>
+<li><b>Nothing to install</b><span>Node runs the TypeScript sources directly. There are no runtime dependencies.</span></li>
+</ul>
+
+<h2>Where to go</h2>
+<ul>
+<li><a href="guide.html">Guide</a>: the bundled server first, then your own server step by step.</li>
+<li><a href="report.html">The report</a>: how to read it.</li>
+<li><a href="safety.html">Policy and safety</a>: what the analyzer may do to a server, and how that is enforced.</li>
+<li><a href="layout.html">Files and options</a>: where input and output live, and how to move them.</li>
+</ul>
+<p class=next>Next: <a href="guide.html">Guide</a></p>
+</main>
+<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+</body>
+</html>
