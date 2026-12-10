@@ -16,7 +16,7 @@
 # Policy: Microsoft Learn MCP server
 
 An example target: a public server that needs no login. The block above is
-enforced by the analyzer; every key is described in
+enforced by the examiner; every key is described in
 `agent_docs/design-target-policy.md`.
 
 ## Scope

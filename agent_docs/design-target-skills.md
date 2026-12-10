@@ -6,7 +6,7 @@ Knowledge about a target that is not a permission goes into skills under
 
 Why skills and not a config file: the knowledge is prose (identifier forms, query
 languages, which tool to start with), it is useful to a coding agent working with
-the server outside this analyzer, and the format is already understood by agents.
+the server outside this examiner, and the format is already understood by agents.
 A target's skill directory can be copied into `.claude/skills/` as it is.
 
 Loading is in `Target` in `src/target.ts`. Only `name` and `description` are read

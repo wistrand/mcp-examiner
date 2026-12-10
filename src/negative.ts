@@ -228,8 +228,8 @@ export function findings(cases: Json[], tools: Tool[] = []): Finding[] {
   const by = new Map<string, Set<string>>();
   for (const c of cases) {
     if (!CLASSES[c.outcome]) continue;
-    const answered = c.outcome === "accepted" || c.outcome === "accepted_empty";
-    const key = `${c.tool}\t${answered && allowedBySchema(c, schemas.get(c.tool)) ? "permitted" : c.outcome}`;
+    // An empty success misleads whatever the schema says, so only an answer with data is excused by an open schema.
+    const key = `${c.tool}\t${c.outcome === "accepted" && allowedBySchema(c, schemas.get(c.tool)) ? "permitted" : c.outcome}`;
     by.set(key, (by.get(key) ?? new Set()).add(c.kind));
   }
   return [...by.entries()].sort().map(([key, kinds]) => {

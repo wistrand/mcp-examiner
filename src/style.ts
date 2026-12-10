@@ -10,7 +10,7 @@
  * listing, a result, an error. How it is checked is one of:
  *     listing       from the snapshot
  *     calls         from the smoke records (shapes and sizes, so it works under shape storage)
- *     other rules   it takes up findings of the analyzer's own rules as violations of the guide
+ *     other rules   it takes up findings of the examiner's own rules as violations of the guide
  *     reader        a question added to the review rubric; a reviewer answers it
  *     not checked   stated in the guide, no check yet; the report says so
  *
@@ -345,7 +345,7 @@ function check(rule: Rule, style: Style, snap: Snapshot, smoke: Json[], others: 
   return out;
 }
 
-/** The style violations. `others` are the findings of the analyzer's own rules, for the rules that take them up. */
+/** The style violations. `others` are the findings of the examiner's own rules, for the rules that take them up. */
 export function findings(style: Style | null, snap: Snapshot | null, smoke: Json[], others: Finding[]): Finding[] {
   if (!style || !snap) return [];
   return style.rules.flatMap((rule) =>

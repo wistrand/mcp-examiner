@@ -52,7 +52,7 @@ Why one choke point: a stage author cannot forget the policy, and a review of
   token refresh on 401.
 - `stdio`: the command from the policy is spawned with a minimal environment plus
   the names in the endpoint's `env`. Requests from the server are answered with
-  -32601; the analyzer offers no client capabilities.
+  -32601; the examiner offers no client capabilities.
 
 ## Stage dependencies
 

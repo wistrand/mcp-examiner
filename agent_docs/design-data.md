@@ -12,7 +12,7 @@ out/<target>/data/<date>/pagination/<endpoint>/pagination.jsonl
 out/<target>/data/<date>/monitor/<endpoint>/polls.jsonl, events.jsonl
 out/<target>/data/<date>/review/<endpoint>/worksheet.json, judgements.json
 out/<target>/data/<date>/evals/<endpoint>/runs.jsonl
-out/<target>/data/<date>/explore/<endpoint>/<time>.<tool>.json     from ./mcpa call
+out/<target>/data/<date>/explore/<endpoint>/<time>.<tool>.json     from ./mcp-examiner call
 out/<target>/data/<date>/findings.<endpoint>.json              copy written by the report: findings, then style violations
 out/<target>/reports/<endpoint>.<stamp>[.data-<date>].html
 ```
@@ -21,10 +21,10 @@ A stamp is the local time as `YYYY-MM-DDTHHMMSS` (`stamp` in `src/target.ts`).
 
 ## Where the output goes
 
-`Target.outDir` decides, in this order: `MCPA_OUT` (set by `--out`) names a root and
+`Target.outDir` decides, in this order: `MCPE_OUT` (set by `--out`) names a root and
 the target takes `<root>/<id>/`; else `output.dir` in the policy; else `out/<id>/`.
 The policy's `output.snapshots`, `output.data` and `output.reports` name the three
-parts, relative to that directory or absolute. `MCPA_REPORTS` sends the reports of
+parts, relative to that directory or absolute. `MCPE_REPORTS` sends the reports of
 one run to another directory and leaves the data where it is: use it for a trial
 build while working on the report, so that `reports/` holds only kept ones.
 

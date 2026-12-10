@@ -1,6 +1,6 @@
-# mcp-analyzer
+# mcp-examiner
 
-A generic analyzer of MCP servers. The code under `src/` knows no server. Knowledge
+A generic examiner of MCP servers. The code under `src/` knows no server. Knowledge
 of a server is data under `targets/<id>/`: `policy.md`, `skills/` and an optional
 `style.md`. A target that must stay out of the repository lives in
 `targets-local/<id>/` with the same layout; git ignores that directory. All
@@ -30,7 +30,8 @@ output is under `out/`, which git ignores as a whole.
 | `src/schema.ts`            | JSON Schema subset: resolve, synthesize arguments, validate                   |
 | `src/records.ts`           | `Finding`, JSON and JSONL files, shape, redact, scrub                         |
 | `examples/stub-server.ts`  | MCP server with planted defects; target `stub`                                |
-| `targets/_template/`       | what `./mcpa new <id>` copies                                                 |
+| `test/`                    | `node:test` files: the gate, redaction, outcome classes, the stub's findings  |
+| `targets/_template/`       | what `./mcp-examiner new <id>` copies                                         |
 | `targets/microsoft-learn/` | example target: a public server, no login, no tool call allowed               |
 | `targets/aws-knowledge/`   | a second example target of the same kind                                      |
 | `targets/everything/`      | example target over stdio: the MCP reference server, started with `npx`       |
@@ -39,9 +40,10 @@ output is under `out/`, which git ignores as a whole.
 ## Run
 
 ```
-./mcpa                 # every command and option; this text is the command reference
-./mcpa run stub        # the mechanical pipeline against the bundled stub server
-npm run typecheck      # tsc --noEmit; needs dev dependencies installed
+./mcp-examiner                 # every command and option; this text is the command reference
+./mcp-examiner run stub        # the mechanical pipeline against the bundled stub server
+npm run typecheck              # tsc --noEmit; needs dev dependencies installed
+npm test                       # node --test; no dependency. A few seconds, starts the stub server
 ```
 
 Node 26 runs the `.ts` files directly. There is no build and no runtime dependency.
@@ -58,6 +60,8 @@ Node 26 runs the `.ts` files directly. There is no build and no runtime dependen
 - A style violation is a finding with `requirement` (`must`, `should`, `may`): a
   departure from the target's `style.md`. It is never counted as an error or a
   warning, and it is kept in `violations`, apart from `findings`.
+- A change to a rule that moves the stub's findings is recorded on purpose:
+  `node test/stub.test.ts --update` rewrites `test/stub-findings.json`. Read the diff.
 - Rule ids are kebab-case and say what is wrong, not which check found it. Every
   rule id has an entry in `EXPLAIN` in `src/rules.ts`; `report` prints the ids
   that lack one.
@@ -118,7 +122,7 @@ section of its policy, not into `agent_docs/`.
 - Plain statements. No em dashes, no emojis, no filler openers or summaries.
 - Markdown links for docs to follow; backticks for source paths and symbols.
 - Point at the source (file and symbol) instead of copying constants or lists that
-  the code owns. The command reference is `./mcpa`; the rule list is `RULES` in
+  the code owns. The command reference is `./mcp-examiner`; the rule list is `RULES` in
   `src/lint.ts` and the `findings` functions.
 - A global rule is stated once, here. Docs under `agent_docs/` link to it.
 - Docs change in the same edit as the code they describe. That includes the pages

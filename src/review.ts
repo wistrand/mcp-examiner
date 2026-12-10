@@ -54,7 +54,7 @@ EARLIER FINDINGS, when given, are what a first reading of the whole listing said
 
 Answer with one JSON object: {"pairs": [...]}. No other text.`;
 
-/** The rubric for a target: the analyzer's own rows, then the reader rules of the target's style guide. */
+/** The rubric for a target: the examiner's own rows, then the reader rules of the target's style guide. */
 export function rubricFor(target: Target): Record<string, string> {
   return { ...RUBRIC, ...style.rubric(style.load(target)) };
 }
@@ -105,7 +105,7 @@ export function estimate(target: Target, snap: Snapshot): Json {
     note: "characters divided by four; output not included" };
 }
 
-/** The rubric rules that are about overlap or merging: the analyzer's own, and the style rules the guide marks with that signal. */
+/** The rubric rules that are about overlap or merging: the examiner's own, and the style rules the guide marks with that signal. */
 const overlapRules = (target: Target): string[] => ["tool-overlap", ...style.overlapRules(style.load(target))];
 
 /** Asks the reviewer about each pair the likeness measure names, so that a tool it does not call overlapping has a reason too. */

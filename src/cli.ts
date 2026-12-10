@@ -1,5 +1,5 @@
 /**
- * Command line: node src/cli.ts <command> <target> [options], or ./mcpa <command> <target>.
+ * Command line: node src/cli.ts <command> <target> [options], or ./mcp-examiner <command> <target>.
  * Run with no arguments for the list of commands.
  */
 import fs from "node:fs";
@@ -23,9 +23,9 @@ import * as snapshot from "./snapshot.ts";
 import { ROOT, TARGETS, TARGETS_LOCAL, TODAY, Target, TargetError, allTargetIds, safeName } from "./target.ts";
 import type { Json } from "./target.ts";
 
-const USAGE = `mcp-analyzer: analysis of MCP servers
+const USAGE = `mcp-examiner: analysis of MCP servers
 
-  ./mcpa <command> <target> [options]
+  ./mcp-examiner <command> <target> [options]
 
 Targets
   targets                       list the targets
@@ -52,7 +52,7 @@ Dynamic (tools called through the policy gate)
   monitor <target>              poll tools/list and record changes                                      [--interval S] [--hours H] [--polls N]
   call <target> <tool>          one gated call, for exploration                                         [--args JSON]
 
-Model-assisted (the policy's llm.mode must allow it; --model, MCPA_MODEL or the policy's llm.model)
+Model-assisted (the policy's llm.mode must allow it; --model, MCPE_MODEL or the policy's llm.model)
   review <target>               a model judges the listing against a rubric    [--worksheet] [--estimate]
                                 --pairs: only compare the pairs of tools that read alike, and add that to the judgements
   eval <target>                 a model solves the target's tasks with its tools [--runs N] [--judge-model M] [--no-skills] [--estimate]
@@ -67,7 +67,7 @@ Reporting
 
 Common options: --endpoint NAME (default: the first in the policy)   --date YYYY-MM-DD (default: today)
 
-Output goes to out/<target>/ with snapshots/, data/ and reports/ in it. --out DIR or MCPA_OUT names
+Output goes to out/<target>/ with snapshots/, data/ and reports/ in it. --out DIR or MCPE_OUT names
 another root; the policy's output block moves or renames the parts for one target.
 `;
 
@@ -85,10 +85,10 @@ const { values: opt, positionals } = parseArgs({
 
 const [command, targetId, extra] = positionals;
 const date = opt.date ?? TODAY;
-if (opt.out) process.env.MCPA_OUT = opt.out;
+if (opt.out) process.env.MCPE_OUT = opt.out;
 if (opt.param?.length) {
   // --param name=value adds a field to the model request body for this run; the value is JSON when it parses as JSON.
-  process.env.MCPA_LLM_PARAMS = JSON.stringify(Object.fromEntries(opt.param.map((p) => {
+  process.env.MCPE_LLM_PARAMS = JSON.stringify(Object.fromEntries(opt.param.map((p) => {
     const at = p.indexOf("=");
     if (at < 1) {
       console.error(`--param is name=value; got ${p}`);
@@ -131,7 +131,10 @@ function printFindings(findings: Finding[], doubted: Set<string> = new Set()): v
     }
     return console.log(summarizeStyle(findings, doubted));
   }
-  for (const [rule, list] of [...byRule].sort((a, b) => a[1][0]!.severity.localeCompare(b[1][0]!.severity) || b[1].length - a[1].length)) {
+  // A rule can raise two severities; each gets its own line, so a warning is not printed under "error".
+  const bySeverity = Map.groupBy(findings, (f) => `${f.rule}\t${f.severity}`);
+  for (const [key, list] of [...bySeverity].sort((a, b) => a[1][0]!.severity.localeCompare(b[1][0]!.severity) || b[1].length - a[1].length)) {
+    const rule = key.split("\t")[0]!;
     const tools = [...new Set(list.map((f) => f.tool).filter(Boolean))];
     console.log(`${list[0]!.severity.padEnd(8)} ${rule.padEnd(40)} ${String(list.length).padStart(3)}  ${tools.slice(0, 3).join(", ")}${tools.length > 3 ? ` +${tools.length - 3}` : ""}`);
   }
@@ -140,7 +143,7 @@ function printFindings(findings: Finding[], doubted: Set<string> = new Set()): v
 
 function needSnapshot(target: Target, endpoint: string): snapshot.Snapshot {
   const snap = snapshot.load(target, endpoint);
-  if (!snap) throw new TargetError(`no snapshot of ${target.id}/${endpoint}; run: ./mcpa snapshot ${target.id}`);
+  if (!snap) throw new TargetError(`no snapshot of ${target.id}/${endpoint}; run: ./mcp-examiner snapshot ${target.id}`);
   return snap;
 }
 

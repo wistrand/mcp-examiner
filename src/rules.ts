@@ -120,13 +120,13 @@ export const EXPLAIN: Record<string, Explanation> = {
   },
   "annotations-missing": {
     title: "Tool without annotations",
-    why: "By the specification's defaults a tool without annotations counts as writing, destructive and open-world. Clients ask for confirmation more often, and this analyzer's read-only mode does not call it.",
+    why: "By the specification's defaults a tool without annotations counts as writing, destructive and open-world. Clients ask for confirmation more often, and this examiner's read-only mode does not call it.",
     fix: "Set readOnlyHint, destructiveHint, idempotentHint and openWorldHint truthfully.",
     use: "Read the description. If the tool only reads, add its name to `calls.allow` in the policy.",
   },
   "annotation-readonly-contradicts-name": {
     title: "Marked read-only, named like a write",
-    why: "Clients skip confirmation for a tool marked readOnlyHint, and this analyzer's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name. It is an error when the name leads with a verb that changes data, or with no verb (delete_note, note_delete). It is a warning when the name leads with a verb that reads or only starts something (get_update_status, run_query, trigger_resource_update): there the acting word is often the object.",
+    why: "Clients skip confirmation for a tool marked readOnlyHint, and this examiner's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name. It is an error when the name leads with a verb that changes data, or with no verb (delete_note, note_delete). It is a warning when the name leads with a verb that reads or only starts something (get_update_status, run_query, trigger_resource_update): there the acting word is often the object.",
     fix: "Correct the annotation or the name.",
     use: "Read the description before any dynamic stage. If the tool changes anything, add it to `calls.deny`.",
   },
@@ -181,13 +181,13 @@ export const EXPLAIN: Record<string, Explanation> = {
   // ---- static: two snapshots compared
   "tool-annotations-changed": {
     title: "Annotations changed since the last snapshot",
-    why: "Clients and this analyzer's gate decide by annotations. A tool that became read-only overnight is now called without confirmation.",
+    why: "Clients and this examiner's gate decide by annotations. A tool that became read-only overnight is now called without confirmation.",
     use: "Read the tool's description again and check `calls.allow` and `calls.deny` in the policy.",
   },
   "tool-description-changed": {
     title: "Description changed since the last snapshot",
     why: "A client that approved the tool earlier is not told. New text can change what a model does with the tool.",
-    use: "Read the change with `./mcpa diff`.",
+    use: "Read the change with `./mcp-examiner diff`.",
   },
   "tool-input-schema-changed": {
     title: "Input schema changed since the last snapshot",
@@ -265,7 +265,7 @@ export const EXPLAIN: Record<string, Explanation> = {
     title: "Two calls, two tool lists",
     why: "The tools a client sees depend on the moment it asked, so tools appear and vanish between conversations.",
     fix: "Serve a stable list, or send list_changed notifications.",
-    use: "Capture more than once. `./mcpa monitor` shows the pattern.",
+    use: "Capture more than once. `./mcp-examiner monitor` shows the pattern.",
   },
   "unknown-tool-accepted": {
     title: "A call to a tool that does not exist succeeds",
@@ -289,7 +289,7 @@ export const EXPLAIN: Record<string, Explanation> = {
   "smoke-no-answer": {
     title: "No answer to a call",
     why: "The request timed out or the connection failed. An agent waits and is left with nothing.",
-    use: "Run `./mcpa smoke <target> --retry`. If it happens again, raise `timeout_s` in the policy or tell the server's owner.",
+    use: "Run `./mcp-examiner smoke <target> --retry`. If it happens again, raise `timeout_s` in the policy or tell the server's owner.",
   },
   "output-schema-violated": {
     title: "Result breaks the tool's own output schema",
@@ -321,6 +321,12 @@ export const EXPLAIN: Record<string, Explanation> = {
     why: "A call with a typical slip of a model (a parameter that does not exist, a name in the other casing, an empty text) got a normal answer, and the schema allows that call, so the server is not at fault. The slip still goes unnoticed: an invented filter is dropped without a word and the answer looks complete.",
     fix: "Close the schema where the slip matters: `additionalProperties: false` on the arguments, `minLength` or an enum on a text that must not be empty. Where an empty or extra value is meant to be allowed, leave it.",
     use: "Do not rely on an error to tell you that a parameter name was wrong. Check names against the schema.",
+  },
+  "description-references-tool-by-short-name": {
+    title: "Description names a tool by a shortened name",
+    why: "The description points to another tool and leaves out part of its name, usually a prefix. The tool exists, and exactly one listed name ends that way, so a model will most likely find it. It still has to guess, and a call to the short name fails.",
+    fix: "Write the name as the listing has it. Where a gateway adds the prefix, describe the other tool by what it does and not by name.",
+    use: "Use the full name from the listing.",
   },
   "invalid-input-empty-success": {
     title: "Wrong input answered with an empty success",
@@ -384,7 +390,7 @@ export const EXPLAIN: Record<string, Explanation> = {
   "tool-contract-changed-live": {
     title: "Tool changed while it was watched",
     why: "The description, schema or annotations changed and no client was told.",
-    use: "Read the change with `./mcpa diff`.",
+    use: "Read the change with `./mcp-examiner diff`.",
   },
   "endpoint-unavailable": {
     title: "Endpoint did not answer every poll",

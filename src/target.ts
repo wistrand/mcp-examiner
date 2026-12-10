@@ -57,9 +57,9 @@ export function stamp(at: Date = new Date()): string {
   return at.toLocaleString("sv-SE").replace(" ", "T").replace(/:/g, "");
 }
 
-/** Where output goes when the policy does not say: out/<target>/ here, or under MCPA_OUT (the --out option sets it). */
+/** Where output goes when the policy does not say: out/<target>/ here, or under MCPE_OUT (the --out option sets it). */
 export function outRoot(): string {
-  return process.env.MCPA_OUT ? path.resolve(process.env.MCPA_OUT) : path.join(ROOT, "out");
+  return process.env.MCPE_OUT ? path.resolve(process.env.MCPE_OUT) : path.join(ROOT, "out");
 }
 
 const CALL_MODES = ["none", "read-only", "listed"] as const;
@@ -189,7 +189,7 @@ export class Policy {
     check(auth, "auth", "auth", file);
     this.authMethod = oneOf(auth.method ?? "none", AUTH_METHODS, "auth.method", file);
     this.tokenEnv = auth.token_env;
-    this.clientName = auth.client_name ?? "mcp-analyzer";
+    this.clientName = auth.client_name ?? "mcp-examiner";
     this.scopes = strings(auth.scopes, "auth.scopes", file);
     this.authEndpoint = auth.endpoint ?? Object.keys(this.endpoints)[0]!;
     if (this.authMethod === "bearer" && !this.tokenEnv) throw new TargetError(`${file}: auth.method bearer needs auth.token_env, the name of an environment variable`);
@@ -237,7 +237,7 @@ export class Policy {
       if (typeof value !== "string" || !value || /[\r\n]/.test(value)) throw new TargetError(`${file}: llm.headers.${name} must be a non-empty string on one line`);
     }
     this.llmHeaders = headers as Record<string, string>;
-    // A key named for one endpoint must not be sendable to another: without a pin, MCPA_LLM_BASE_URL or the default would get it.
+    // A key named for one endpoint must not be sendable to another: without a pin, MCPE_LLM_BASE_URL or the default would get it.
     const secret = llm.api_key_env !== undefined || Object.values(headers).some((v) => String(v).startsWith("$env:"));
     if (secret && !llm.base_url) throw new TargetError(`${file}: llm.api_key_env and "$env:" headers need llm.base_url, so that the key goes to that endpoint only`);
     if (llm.base_url !== undefined && !URL.canParse(llm.base_url)) throw new TargetError(`${file}: llm.base_url is not a URL`);
@@ -390,7 +390,7 @@ export class Target {
     this.id = id;
     this.dir = targetDir(id);
     const file = path.join(this.dir, "policy.md");
-    if (!fs.existsSync(file)) throw new TargetError(`no policy document at ${path.relative(ROOT, file)}; start one with: ./mcpa new ${id}`);
+    if (!fs.existsSync(file)) throw new TargetError(`no policy document at ${path.relative(ROOT, file)}; start one with: ./mcp-examiner new ${id}`);
     this.policy = new Policy(file);
     if (this.policy.id !== id) throw new TargetError(`${file}: id is "${this.policy.id}", the directory is "${id}"`);
     const skillsDir = path.join(this.dir, "skills");
@@ -418,12 +418,12 @@ export class Target {
   }
 
   /**
-   * The directory that holds everything the analyzer writes about this target. In order: MCPA_OUT
+   * The directory that holds everything the examiner writes about this target. In order: MCPE_OUT
    * (or --out) names a root and the target takes <root>/<id>/; else `output.dir` in the policy,
    * relative to the repository; else out/<id>/.
    */
   outDir(): string {
-    if (process.env.MCPA_OUT) return path.join(outRoot(), this.id);
+    if (process.env.MCPE_OUT) return path.join(outRoot(), this.id);
     return this.policy.output.dir ? path.resolve(ROOT, this.policy.output.dir) : path.join(outRoot(), this.id);
   }
 
@@ -438,9 +438,9 @@ export class Target {
     return dir;
   }
 
-  /** Where reports are written. MCPA_REPORTS names another directory for a build that should not land among the kept ones. */
+  /** Where reports are written. MCPE_REPORTS names another directory for a build that should not land among the kept ones. */
   reportsDir(): string {
-    if (process.env.MCPA_REPORTS) return path.resolve(process.env.MCPA_REPORTS);
+    if (process.env.MCPE_REPORTS) return path.resolve(process.env.MCPE_REPORTS);
     return path.resolve(this.outDir(), this.policy.output.reports);
   }
 }

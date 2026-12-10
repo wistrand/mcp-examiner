@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The report · mcp-analyzer</title>
+<title>The report · mcp-examiner</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html" aria-current=page>The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html" aria-current=page>The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
 <main>
 <h1>The report</h1>
 <p class="lead">One self-contained HTML file per build. It is ordered for a first reader: what ran, what to do next, then the detail.</p>
@@ -21,7 +21,7 @@
 <tr><td>Tool overlap</td><td>Tools that could answer the same request: a count from the words beside a reviewer's judgement.</td></tr>
 <tr><td>Style guide</td><td>Only with a <code>style.md</code>: one row per rule of the target's own guide, and the tools that depart.</td></tr>
 <tr><td>Each stage in numbers</td><td>How the calls went, how wrong calls were answered, how paging behaves.</td></tr>
-<tr><td>Policy in force</td><td>What the analyzer was allowed to do, and the gate's reason for every tool it did not call.</td></tr>
+<tr><td>Policy in force</td><td>What the examiner was allowed to do, and the gate's reason for every tool it did not call.</td></tr>
 <tr><td>Every tool</td><td>One row per tool: gate decision, smoke result, wrong calls accepted, links to its findings.</td></tr>
 </table>
 
@@ -61,18 +61,18 @@
 
 <h2>Style guide</h2>
 <p>A target can carry its owner's own rules in <code>style.md</code>: name forms, a shared vocabulary for arguments, banned words, required annotations, the shape of results. Each rule names a generic check and gives it its data. A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY. Violations have their own part of the report and are counted apart from errors, warnings and notes: a guide is a convention, and a tool name in another form breaks nothing by itself.</p>
-<p>The report then has a "Style guide" part with one row per rule: its level, how it was checked (from the listing, by calling, by the analyzer's own rules, by a reader), and how many tools depart from it, then one row per rule that is not followed. A guide can mark a rule of its own as questionable, with the reason; the report shows the reason, lists those rules in a table of their own and counts their violations apart. A rule with no check is listed as not checked, which is not a pass.</p>
-<pre><code>./mcpa style my-server</code></pre>
+<p>The report then has a "Style guide" part with one row per rule: its level, how it was checked (from the listing, by calling, by the examiner's own rules, by a reader), and how many tools depart from it, then one row per rule that is not followed. A guide can mark a rule of its own as questionable, with the reason; the report shows the reason, lists those rules in a table of their own and counts their violations apart. A rule with no check is listed as not checked, which is not a pass.</p>
+<pre><code>./mcp-examiner style my-server</code></pre>
 
 <h2>What a report never shows</h2>
 <p>The content of a tool result. A report holds counts, the shape of results, text of the listing quoted as evidence, and error messages with tokens, mail addresses and long identifiers removed.</p>
 
 <h2>Findings as data</h2>
-<pre><code>./mcpa findings my-server --severity warning
-./mcpa findings my-server --style</code></pre>
+<pre><code>./mcp-examiner findings my-server --severity warning
+./mcp-examiner findings my-server --style</code></pre>
 <p>This prints every finding as one JSON line, or with <code>--style</code> every style violation, to hand to the server's owner or to another tool. Findings are recomputed from the stored records each time, so a number in a report is never typed by hand.</p>
 <p class=next>Next: <a href="safety.html">Policy and safety</a></p>
 </main>
-<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0.</p></footer>
 </body>
 </html>

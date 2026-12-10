@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Policy and safety · mcp-analyzer</title>
+<title>Policy and safety · mcp-examiner</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html" aria-current=page>Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html" aria-current=page>Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
 <main>
 <h1>Policy and safety</h1>
-<p class="lead">Analysing a server means sending it requests, and some tools write, send or cost money. Each target has a policy that says what may be done, and the analyzer enforces it in one place.</p>
+<p class="lead">Analysing a server means sending it requests, and some tools write, send or cost money. Each target has a policy that says what may be done, and the examiner enforces it in one place.</p>
 
 <h2>The policy</h2>
 <p><code>targets/&lt;id&gt;/policy.md</code> has two halves. A JSON block at the top is enforced. The prose below it is for people and agents: who owns the server, who agreed to the analysis, why each setting is what it is.</p>
@@ -27,7 +27,7 @@
 </table>
 <p><code>calls.deny</code> wins over everything, including <code>calls.allow</code> and annotations. <code>readOnlyHint</code> is the server's own claim. A rule flags tools that are marked read-only and named like a write, and the report's first step names them.</p>
 <p>Some servers have one tool that runs many operations, chosen by an argument. The policy can judge each call of such a tool by that argument, with its own allow and deny patterns.</p>
-<pre><code>./mcpa policy my-server</code></pre>
+<pre><code>./mcp-examiner policy my-server</code></pre>
 <p>This shows the decision and the reason for every listed tool before anything is called.</p>
 
 <h2>The gate</h2>
@@ -59,9 +59,9 @@
 <p><code>llm.base_url</code> pins the provider. A run stops when <code>llm.max_tokens_per_run</code> is spent. <code>--estimate</code> shows the size of a run and sends nothing.</p>
 
 <h2>Secrets</h2>
-<p>OAuth tokens are stored under <code>~/.config/mcp-analyzer/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>
+<p>OAuth tokens are stored under <code>~/.config/mcp-examiner/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>
 <p class=next>Next: <a href="layout.html">Files and options</a></p>
 </main>
-<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0.</p></footer>
 </body>
 </html>

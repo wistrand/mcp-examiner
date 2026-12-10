@@ -1,3 +1,0 @@
-#!/bin/sh
-# Runs the analyzer directly on Node; there is no build step.
-exec node "$(dirname "$0")/src/cli.ts" "$@"

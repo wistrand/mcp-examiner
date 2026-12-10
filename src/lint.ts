@@ -92,7 +92,7 @@ const stemmed = (text: string): string[] =>
 
 /**
  * How alike two tools read, 0 to 1 for every pair: the mean of the cosine of their descriptions
- * (words weighted by how rare they are in this listing) and the share of parameter names they have in common.
+ * (words weighted by how rare they are in this listing) and the share of parameter names they have in common, each name weighted the same way.
  */
 export function likeness(tools: Tool[]): { a: string; b: string; score: number; description: number; parameters: number }[] {
   const docs = tools.map((t) => stemmed(desc(t)));
@@ -106,14 +106,18 @@ export function likeness(tools: Tool[]): { a: string; b: string; score: number; 
     return new Map([...v].map(([w, x]) => [w, x / norm] as const));
   });
   const names = tools.map((t) => new Set(Object.keys(params(t)[0])));
+  // A name counts by how rare it is in this listing, like a word does: sharing `query` and `limit` with half the server says little.
+  const uses = new Map<string, number>();
+  for (const set of names) for (const n of set) uses.set(n, (uses.get(n) ?? 0) + 1);
+  const weight = (n: string): number => Math.log(tools.length / uses.get(n)!);
   const out = [];
   for (let i = 0; i < tools.length; i++) {
     for (let j = i + 1; j < tools.length; j++) {
       let description = 0;
       for (const [w, x] of vectors[i]!) description += x * (vectors[j]!.get(w) ?? 0);
-      const both = [...names[i]!].filter((n) => names[j]!.has(n)).length;
-      const either = new Set([...names[i]!, ...names[j]!]).size;
-      const parameters = names[i]!.size && names[j]!.size ? both / either : 0;
+      const both = [...names[i]!].filter((n) => names[j]!.has(n)).reduce((sum, n) => sum + weight(n), 0);
+      const either = [...new Set([...names[i]!, ...names[j]!])].reduce((sum, n) => sum + weight(n), 0);
+      const parameters = either > 0 ? both / either : 0;
       out.push({ a: tools[i]!.name, b: tools[j]!.name, score: (description + parameters) / 2, description, parameters });
     }
   }
@@ -161,7 +165,8 @@ rule("schema-shape", (snap) => {
     const names = Object.keys(props);
     const undeclared = required.filter((r) => !(r in props));
     if (undeclared.length) out.push(finding("schema-required-undeclared", "error", "static", "`required` names a property that `properties` does not declare.", t.name, undeclared));
-    if (names.length && !("required" in js.resolve(s, s))) out.push(finding("schema-required-absent", "note", "static", "The schema has properties and no `required` key, so all-optional and forgotten look the same.", t.name));
+    // When every property states a default, all-optional is plainly meant.
+    if (names.length && !("required" in js.resolve(s, s)) && !names.every((k) => [...js.variants(props[k], s)].some((v) => "default" in v))) out.push(finding("schema-required-absent", "note", "static", "The schema has properties and no `required` key, so all-optional and forgotten look the same.", t.name));
     const untyped = names.filter((k) => !js.typesOf(props[k], s).size);
     if (untyped.length) out.push(finding("schema-param-untyped", "warning", "static", "These parameters declare no type.", t.name, untyped));
     const free = names.filter((k) => {
@@ -243,10 +248,17 @@ rule("description-references", (snap) => {
   const out: Finding[] = [];
   const known = new Set(snap.tools.flatMap((t) => [t.name, tail(t.name ?? "")]));
   const titles = new Set(snap.tools.map((t) => t.title).filter(Boolean).map(String));
+  const anyParam = new Set(snap.tools.flatMap((t) => Object.keys(params(t)[0])));
   for (const t of snap.tools) {
     const own = new Set(Object.keys(params(t)[0]));
     const quoted = [...desc(t).matchAll(/`([A-Za-z][A-Za-z0-9_.\-]{3,})`/g), ...desc(t).matchAll(REFERRED)].map((m) => m[1]!);
-    const unknown = [...new Set(quoted.filter((q) => TOOL_LIKE.test(q) && !known.has(q) && !own.has(q)))].sort();
+    // A quoted name that is a parameter of any listed tool is a parameter, not a tool.
+    const all = [...new Set(quoted.filter((q) => TOOL_LIKE.test(q) && !known.has(q) && !own.has(q) && !anyParam.has(q)))].sort();
+    // A name that is the end of exactly one listed name is that tool, written short. That is a lesser fault than a tool that is not there.
+    const full = (q: string) => snap.tools.map((x) => x.name ?? "").filter((n) => n !== t.name && /[_.\-]$/.test(n.slice(0, n.length - q.length)) && n.endsWith(q));
+    const short = all.filter((q) => full(q).length === 1);
+    if (short.length) out.push(finding("description-references-tool-by-short-name", "note", "static", "The description names another tool by a shortened name. A model is shown the full name only.", t.name, short.map((q) => `${q} (listed as ${full(q)[0]})`)));
+    const unknown = all.filter((q) => !short.includes(q));
     if (!unknown.length) continue;
     const how = unknown.some((u) => titles.has(u)) ? "It matches a tool's title, which a model is not shown." : "Heuristic: a quoted name shaped like a tool name.";
     out.push(finding("description-references-unknown-tool", "warning", "static", `The description names a tool this endpoint does not list. ${how}`, t.name, unknown));

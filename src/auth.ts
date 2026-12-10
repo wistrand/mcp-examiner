@@ -7,7 +7,7 @@
  * code grant with PKCE (RFC 7636) on a loopback redirect, or the device authorization grant
  * (RFC 8628). The resource parameter (RFC 8707) is sent when the metadata names a resource.
  *
- * State is outside the repository, mode 0600: ~/.config/mcp-analyzer/<target>.oauth.json.
+ * State is outside the repository, mode 0600: ~/.config/mcp-examiner/<target>.oauth.json.
  * Nothing here prints a token, an authorization code or a token response body. Only this module
  * refreshes, under a lock, in case the server rotates refresh tokens.
  */
@@ -20,8 +20,8 @@ import path from "node:path";
 import type { Json, Target } from "./target.ts";
 import { sleep } from "./records.ts";
 
-const CONFIG_DIR = path.join(os.homedir(), ".config", "mcp-analyzer");
-const USER_AGENT = "mcp-analyzer/auth";
+const CONFIG_DIR = path.join(os.homedir(), ".config", "mcp-examiner");
+const USER_AGENT = "mcp-examiner/auth";
 export const DEFAULT_PORT = 8765;
 const CALLBACK_PATH = "/callback";
 const LOGIN_TIMEOUT_MS = 300_000;
@@ -206,7 +206,7 @@ async function tokenCall(state: State, form: Record<string, string>): Promise<{ 
 }
 
 function hint(target: Target, login: string): string {
-  return `run: ./mcpa auth ${target.id} login${login === target.policy.authEndpoint ? "" : ` --endpoint ${login}`}`;
+  return `run: ./mcp-examiner auth ${target.id} login${login === target.policy.authEndpoint ? "" : ` --endpoint ${login}`}`;
 }
 
 async function doRefresh(target: Target, login: string, state: State): Promise<State> {
@@ -262,7 +262,7 @@ async function loginBrowser(conf: State, state: State, scope: string, port: numb
         return;
       }
       const result = Object.fromEntries(url.searchParams);
-      const page = `<!doctype html><meta charset=utf-8><title>mcp-analyzer login</title><p style='font:16px sans-serif;margin:3em'>${"code" in result ? "Login received. You can close this tab." : "Login failed. See the terminal."}</p>`;
+      const page = `<!doctype html><meta charset=utf-8><title>mcp-examiner login</title><p style='font:16px sans-serif;margin:3em'>${"code" in result ? "Login received. You can close this tab." : "Login failed. See the terminal."}</p>`;
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(page);
       clearTimeout(timer);
       server.close();

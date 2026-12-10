@@ -1,14 +1,16 @@
 {
-  "name": "mcp-analyzer",
+  "name": "mcp-examiner",
   "version": "0.1.0",
   "description": "Analysis of MCP servers, from static checks to model-assisted evaluation",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=26"
   },
   "scripts": {
-    "mcpa": "node src/cli.ts",
+    "mcp-examiner": "node src/cli.ts",
+    "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

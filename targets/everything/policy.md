@@ -44,13 +44,13 @@ reason the annotations do not carry:
 - `toggle-*` change the state of the session and are deprecated.
 
 The four `trigger-*` tools are marked read-only and send notifications or
-progress to the client. The analyzer ignores those, so they are safe to call;
+progress to the client. The examiner ignores those, so they are safe to call;
 lint still reports their names as contradicting the read-only mark, which is a
 fair example of a finding to read and then set aside.
 
 The tools that wait on the client (sampling, elicitation, roots) are not in the
 listing: the server registers them only for a client that declares the
-capability, and the analyzer declares none.
+capability, and the examiner declares none.
 
 ## Data handling
 

@@ -151,7 +151,11 @@ export function findings(rows: Json[]): Finding[] {
   const out: Finding[] = [];
   for (const r of rows) {
     if (r.left_out) continue;
-    if (!r.honours_size) out.push(finding("pagination-size-ignored", "warning", "dynamic", `A page size of ${SMALL} returned ${r.small_count} items.`, r.tool));
+    if (!r.honours_size) {
+      // say which request came back too long: the small one, the bigger one, or both
+      const over = [[SMALL, r.small_count], [BIGGER, r.bigger_count]].filter(([asked, got]) => got > asked).map(([asked, got]) => `a page size of ${asked} returned ${got} items`);
+      out.push(finding("pagination-size-ignored", "warning", "dynamic", `${(over.join(", and ") || "A page came back longer than asked").replace(/^a/, "A")}.`, r.tool));
+    }
     if (r.says_more === "nothing" && r.small_count === SMALL && r.bigger_count > SMALL) out.push(finding("pagination-silent-truncation", "warning", "dynamic", "A cut-off page carries neither a next marker nor a total, so a full page cannot be told from the whole list.", r.tool));
     if (["repeats the first page", "overlaps the first page"].includes(r.next_page)) out.push(finding("pagination-continuation-broken", "error", "dynamic", `Asking for the second page ${r.next_page}.`, r.tool));
     if (r.continue_parameter === null && r.says_more !== "nothing") out.push(finding("pagination-no-continuation", "note", "dynamic", "The answer says more exists and the tool has no parameter to continue with; the size is a cap.", r.tool));

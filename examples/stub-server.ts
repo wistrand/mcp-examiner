@@ -1,5 +1,5 @@
 /**
- * A small MCP server with planted defects, for trying the analyzer without a real target.
+ * A small MCP server with planted defects, for trying the examiner without a real target.
  *
  *     node examples/stub-server.ts              stdio
  *     node examples/stub-server.ts --http 3917  Streamable HTTP on 127.0.0.1, POST /mcp
@@ -9,7 +9,7 @@
  * `X-Api-Key: <that value>`. This is for trying a target with a preconfigured token or header.
  *
  * It keeps notes in memory and forgets them on exit. Every defect below is on purpose; the list is
- * what `./mcpa run stub` is expected to find. Keep the two in step when changing either.
+ * what `./mcp-examiner run stub` is expected to find. Keep the two in step when changing either.
  *
  *   listing     get_note's description names a tool that does not exist
  *               create_note sends no annotations

@@ -14,11 +14,11 @@ import { ROOT } from "./target.ts";
 import type { Endpoint, Json, Policy, Target, Tool } from "./target.ts";
 
 export const PROTOCOL_VERSION = "2025-06-18";
-const CLIENT_INFO = { name: "mcp-analyzer", version: "0.1" };
-const USER_AGENT = "mcp-analyzer/0.1";
+const CLIENT_INFO = { name: "mcp-examiner", version: "0.1" };
+const USER_AGENT = "mcp-examiner/0.1";
 const SAFE_METHODS = new Set(["initialize", "ping", "tools/list", "prompts/list", "resources/list", "resources/templates/list"]);
-export const UNKNOWN_METHOD = "mcp-analyzer/no-such-method"; // conformance: how an unknown method is answered
-export const UNKNOWN_TOOL = "mcp_analyzer_no_such_tool"; // conformance: how an unknown tool is answered
+export const UNKNOWN_METHOD = "mcp-examiner/no-such-method"; // conformance: how an unknown method is answered
+export const UNKNOWN_TOOL = "mcp_examiner_no_such_tool"; // conformance: how an unknown tool is answered
 const TRANSIENT_HTTP = [502, 503, 504];
 
 export class PolicyDenied extends Error {}
@@ -241,7 +241,7 @@ export class Session {
     const sent = headers.length ? ` The header${headers.length === 1 ? "" : "s"} ${headers.join(", ")} from endpoints.${this.endpointName}.headers_env ${headers.length === 1 ? "was" : "were"} sent.` : "";
     const m = this.policy.authMethod;
     if (m === "bearer") return `. The server refused the bearer token in ${this.policy.tokenEnv}: check that it is current.${sent}`;
-    if (m === "oauth") return `. The server refused the login: run ./mcpa auth ${this.target.id} login.${sent}`;
+    if (m === "oauth") return `. The server refused the login: run ./mcp-examiner auth ${this.target.id} login.${sent}`;
     return `. The server wants credentials and the policy has auth.method none${headers.length ? "" : " and no headers_env"}: set auth.method to bearer with auth.token_env, or name a header in endpoints.${this.endpointName}.headers_env.${sent}`;
   }
 
@@ -268,7 +268,7 @@ export class Session {
 
   private async gate(method: string, params: Json): Promise<void> {
     if (SAFE_METHODS.has(method) || method === UNKNOWN_METHOD) return;
-    if (method !== "tools/call") throw new PolicyDenied(`${method} is not a method this analyzer sends`);
+    if (method !== "tools/call") throw new PolicyDenied(`${method} is not a method this examiner sends`);
     const name = params?.name;
     if (name === UNKNOWN_TOOL) {
       if (this.policy.callMode === "none") throw new PolicyDenied("calls.mode is none");
@@ -381,7 +381,7 @@ export function hiddenError(payload: Json): boolean {
   if (!isObject(payload)) return false;
   if (["error", "failed", "failure"].includes(String(payload.status ?? "").toLowerCase())) return true;
   const err = payload.error;
-  const says = (typeof err === "string" && err !== "") || (isObject(err) && Object.keys(err).length > 0);
+  const says = (typeof err === "string" && err !== "") || (isObject(err) && Object.keys(err).length > 0) || payload.success === false || payload.ok === false;
   return says && !["result", "data", "items", "results"].some((k) => payload[k]);
 }
 

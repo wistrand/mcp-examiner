@@ -270,6 +270,9 @@ export function summary(runs: Json[]): Json {
   };
 }
 
+// Fewer runs of a task than this are an anecdote: a model fails a task once for no reason at all. Then the finding is a note.
+const MIN_RUNS = 3;
+
 /** One finding per task that no run solved or whose first call was never an expected tool. */
 export function findings(runs: Json[]): Finding[] {
   const out: Finding[] = [];
@@ -277,9 +280,9 @@ export function findings(runs: Json[]): Finding[] {
   for (const [task, rs] of byTask) {
     const source = `model:${rs[0].model}`;
     const graded = rs.filter((r) => r.passed !== null);
-    if (graded.length && !graded.some((r) => r.passed)) out.push(finding("eval-task-unsolved", "warning", "eval", `No run of ${graded.length} solved the task "${task}".`, null, { calls: [...new Set(rs.flatMap((r) => r.trajectory.map((t: Json) => t.tool)))] }, source));
+    if (graded.length && !graded.some((r) => r.passed)) out.push(finding("eval-task-unsolved", graded.length >= MIN_RUNS ? "warning" : "note", "eval", `No run of ${graded.length} solved the task "${task}".`, null, { calls: [...new Set(rs.flatMap((r) => r.trajectory.map((t: Json) => t.tool)))] }, source));
     const sel = rs.filter((r) => r.first_tool_expected !== null && r.outcome !== "model_error");
-    if (sel.length && !sel.some((r) => r.first_tool_expected)) out.push(finding("eval-wrong-tool-first", "warning", "eval", `In every run of "${task}" the first call was to a tool other than the expected ones.`, null, { first: [...new Set(rs.map((r) => r.trajectory[0]?.tool ?? "(none)"))] }, source));
+    if (sel.length && !sel.some((r) => r.first_tool_expected)) out.push(finding("eval-wrong-tool-first", sel.length >= MIN_RUNS ? "warning" : "note", "eval", `In every run of "${task}" the first call was to a tool other than the expected ones.`, null, { first: [...new Set(rs.map((r) => r.trajectory[0]?.tool ?? "(none)"))] }, source));
   }
   return out;
 }

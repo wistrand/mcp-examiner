@@ -64,7 +64,8 @@ export async function run(target: Target, endpoint = "main"): Promise<{ observat
       const declared = cap in caps;
       obs.lists[cap] = { declared, answered: !failed, items: items.length, pages, error_code: failed ? (errorOf(failed)?.code ?? null) : null };
       if (declared && failed) note("capability-declared-not-served", "error", `The server declares the ${cap} capability and ${method} fails.`, describe(failed));
-      if (!declared && !failed) note("capability-served-not-declared", "warning", `${method} answers though the ${cap} capability is not declared.`);
+      // With items it hides something from a client that goes by capabilities; an empty list hides nothing.
+      if (!declared && !failed) note("capability-served-not-declared", items.length ? "warning" : "note", `${method} answers ${items.length ? `with ${items.length} item(s)` : "with an empty list"} though the ${cap} capability is not declared.`);
       if (cap === "tools" && !failed) {
         const names = items.map((t) => String(t.name)).sort();
         if (new Set(names).size !== names.length) note("tools-list-duplicates", "error", "tools/list returns the same name more than once; with pagination this means the cursor repeats items.");

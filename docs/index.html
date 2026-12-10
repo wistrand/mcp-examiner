@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Overview · mcp-analyzer</title>
+<title>Overview · mcp-examiner</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site"><div><a class="name" href="index.html">mcp-analyzer</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
 <main>
 <h1>Analyze any MCP server: listing, protocol, tools</h1>
-<p class="lead">mcp-analyzer reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
+<p class="lead">mcp-examiner reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
 
-<pre><code>./mcpa run stub</code></pre>
+<pre><code>./mcp-examiner run stub</code></pre>
 <p>That command analyses a small server bundled with the repository. It runs locally, takes a few seconds and needs no account.</p>
 
 <figure><img src="img/report-summary.png" alt="The top of a report: tiles with counts of errors, warnings and notes with their share of all findings, rings for affected tools and answered calls, a mark per stage, a count of style violations, and a table of the stages that ran." width="1200" height="1160">
@@ -43,11 +43,11 @@
 <ul>
 <li><a href="guide.html">Guide</a>: the bundled server first, then your own server step by step.</li>
 <li><a href="report.html">The report</a>: how to read it.</li>
-<li><a href="safety.html">Policy and safety</a>: what the analyzer may do to a server, and how that is enforced.</li>
+<li><a href="safety.html">Policy and safety</a>: what the examiner may do to a server, and how that is enforced.</li>
 <li><a href="layout.html">Files and options</a>: where input and output live, and how to move them.</li>
 </ul>
 <p class=next>Next: <a href="guide.html">Guide</a></p>
 </main>
-<footer><p>mcp-analyzer runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcpa</code> with no arguments.</p></footer>
+<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0.</p></footer>
 </body>
 </html>

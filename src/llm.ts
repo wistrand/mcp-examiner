@@ -2,15 +2,15 @@
  * The model client for the model-assisted stages: an OpenAI-compatible chat completions endpoint, by fetch.
  *
  * Configuration comes from the run, with the target's policy as the default or the limit:
- *     endpoint   MCPA_LLM_BASE_URL, else llm.base_url, else https://openrouter.ai/api/v1.
+ *     endpoint   MCPE_LLM_BASE_URL, else llm.base_url, else https://openrouter.ai/api/v1.
  *                When the policy sets llm.base_url, nothing else is allowed.
  *     key        the variable named by llm.api_key_env when the policy names one, and only that one;
- *                otherwise MCPA_LLM_API_KEY, else OPENROUTER_API_KEY.
+ *                otherwise MCPE_LLM_API_KEY, else OPENROUTER_API_KEY.
  *     headers    llm.headers, sent with every request; a value "$env:NAME" is read from the environment.
- *     api        MCPA_LLM_API, else llm.api: chat-completions (the default) posts to /chat/completions, responses to /responses.
+ *     api        MCPE_LLM_API, else llm.api: chat-completions (the default) posts to /chat/completions, responses to /responses.
  *                Some models reason and call tools together only through the second.
  *     params     llm.params, added to every request body; --param name=value on the command line wins.
- *     model      --model, else MCPA_MODEL, else llm.model. There is no built-in default.
+ *     model      --model, else MCPE_MODEL, else llm.model. There is no built-in default.
  *
  * The target's policy decides what may leave: llm.mode off sends nothing, metadata allows the tool
  * listing and the skills, results also allows tool results. llm.base_url, when set, pins where it
@@ -29,15 +29,15 @@ export class LlmError extends Error {}
 // and an eval with a judge has two clients.
 const RUN = { tokens: 0, cached: 0 };
 
-/** Body fields for this run only, from MCPA_LLM_PARAMS (a JSON object; --param sets it). */
+/** Body fields for this run only, from MCPE_LLM_PARAMS (a JSON object; --param sets it). */
 function runParams(): Record<string, Json> {
-  const raw = process.env.MCPA_LLM_PARAMS;
+  const raw = process.env.MCPE_LLM_PARAMS;
   if (!raw) return {};
   try {
     const doc = JSON.parse(raw);
     if (isObject(doc)) return doc;
   } catch {}
-  throw new LlmError("MCPA_LLM_PARAMS must be a JSON object");
+  throw new LlmError("MCPE_LLM_PARAMS must be a JSON object");
 }
 
 export interface Usage {
@@ -64,13 +64,13 @@ export class Llm {
     if (RANK[policy.llmMode] < RANK[need]) {
       throw new LlmError(`the policy's llm.mode is "${policy.llmMode}"; this stage sends ${need === "results" ? "tool results" : "the tool listing"} to a model and needs "${need}"`);
     }
-    this.base = (process.env.MCPA_LLM_BASE_URL ?? policy.llmBaseUrl ?? DEFAULT_BASE).replace(/\/+$/, "");
-    if (policy.llmBaseUrl && policy.llmBaseUrl.replace(/\/+$/, "") !== this.base) throw new LlmError(`the policy pins llm.base_url to ${policy.llmBaseUrl}; MCPA_LLM_BASE_URL points elsewhere`);
+    this.base = (process.env.MCPE_LLM_BASE_URL ?? policy.llmBaseUrl ?? DEFAULT_BASE).replace(/\/+$/, "");
+    if (policy.llmBaseUrl && policy.llmBaseUrl.replace(/\/+$/, "") !== this.base) throw new LlmError(`the policy pins llm.base_url to ${policy.llmBaseUrl}; MCPE_LLM_BASE_URL points elsewhere`);
     // A policy that names its key variable gets that key or none: another provider's key is never sent to its endpoint.
-    this.key = (policy.llmKeyEnv ? process.env[policy.llmKeyEnv] ?? "" : process.env.MCPA_LLM_API_KEY ?? process.env.OPENROUTER_API_KEY ?? "").trim();
-    if (!this.key) throw new LlmError(policy.llmKeyEnv ? `no API key: the policy's llm.api_key_env names ${policy.llmKeyEnv}, which is not set` : "no API key: set OPENROUTER_API_KEY or MCPA_LLM_API_KEY, or name a variable in the policy's llm.api_key_env");
-    this.model = model ?? process.env.MCPA_MODEL ?? policy.llmModel ?? "";
-    if (!this.model) throw new LlmError("no model: pass --model, set MCPA_MODEL, or set llm.model in the policy");
+    this.key = (policy.llmKeyEnv ? process.env[policy.llmKeyEnv] ?? "" : process.env.MCPE_LLM_API_KEY ?? process.env.OPENROUTER_API_KEY ?? "").trim();
+    if (!this.key) throw new LlmError(policy.llmKeyEnv ? `no API key: the policy's llm.api_key_env names ${policy.llmKeyEnv}, which is not set` : "no API key: set OPENROUTER_API_KEY or MCPE_LLM_API_KEY, or name a variable in the policy's llm.api_key_env");
+    this.model = model ?? process.env.MCPE_MODEL ?? policy.llmModel ?? "";
+    if (!this.model) throw new LlmError("no model: pass --model, set MCPE_MODEL, or set llm.model in the policy");
     for (const [name, value] of Object.entries(policy.llmHeaders ?? {})) {
       const env = /^\$env:(.+)$/.exec(value)?.[1];
       const v = env ? (process.env[env] ?? "").trim() : value;
@@ -78,8 +78,8 @@ export class Llm {
       this.headers[name] = v;
     }
     this.params = { ...(policy.llmParams ?? {}), ...runParams() };
-    const api = process.env.MCPA_LLM_API ?? policy.llmApi ?? "chat-completions";
-    if (api !== "chat-completions" && api !== "responses") throw new LlmError(`MCPA_LLM_API is chat-completions or responses; got ${api}`);
+    const api = process.env.MCPE_LLM_API ?? policy.llmApi ?? "chat-completions";
+    if (api !== "chat-completions" && api !== "responses") throw new LlmError(`MCPE_LLM_API is chat-completions or responses; got ${api}`);
     this.api = api;
     this.budget = policy.llmMaxTokens;
   }
@@ -137,7 +137,7 @@ export class Llm {
         const sent = responses ? this.responsesBody(body) : { ...this.params, model: this.model, ...body, messages: body.messages.map((m) => (m.raw_items === undefined ? m : { ...m, raw_items: undefined })) };
         res = await fetch(`${this.base}/${responses ? "responses" : "chat/completions"}`, {
           method: "POST",
-          headers: { "X-Title": "mcp-analyzer", ...this.headers, Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
+          headers: { "X-Title": "mcp-examiner", ...this.headers, Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
           body: JSON.stringify(sent),
           signal: AbortSignal.timeout(300_000),
         });

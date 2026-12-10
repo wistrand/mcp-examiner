@@ -89,7 +89,7 @@ export function collect(target: Target, endpoint: string, date: string): Collect
   };
   // Style violations are a category of their own. A reviewer's judgements on the guide's reader rules are
   // violations too, so they move from the review to the style guide. A rule of the guide that takes up
-  // findings of the analyzer's own rules leaves those findings where they are.
+  // findings of the examiner's own rules leaves those findings where they are.
   const st = style.load(target);
   const own = Object.values(byStage).flat();
   for (const k of Object.keys(byStage)) byStage[k] = byStage[k]!.filter((f) => !f.requirement);
@@ -204,7 +204,7 @@ export function steps(target: Target, c: Collected): Step[] {
   const id = target.id;
   const ep = c.endpoint !== Object.keys(p.endpoints)[0] ? ` --endpoint ${c.endpoint}` : "";
   /** A command that adds to this report: it carries --date when the report is of an earlier day. */
-  const cmd = (verb: string, extra = "", dated = true): string => `./mcpa ${verb} ${id}${extra}${ep}${dated && c.date !== TODAY ? ` --date ${c.date}` : ""}`;
+  const cmd = (verb: string, extra = "", dated = true): string => `./mcp-examiner ${verb} ${id}${extra}${ep}${dated && c.date !== TODAY ? ` --date ${c.date}` : ""}`;
   const rebuild = cmd("report", "");
   const policyFile = `${rel(target.dir)}/policy.md`;
   const out: Step[] = [];
@@ -255,7 +255,7 @@ export function steps(target: Target, c: Collected): Step[] {
   if (p.callMode === "none") {
     out.push({ group: "Complete the analysis", title: "Decide which tools may be called",
       text: `The policy's \`calls.mode\` is \`none\`, so no tool has been called and the dynamic stages have nothing to show. List the tools with the first command and read the descriptions of those that could change something. Then, in \`${policyFile}\`, set \`calls.mode\` to \`read-only\` and add every tool that writes, sends or costs money to \`calls.deny\`. The second command runs the dynamic stages.`,
-      commands: [cmd("policy", "", false), `./mcpa run ${id} --steps smoke,negative,pagination,report${ep}`] });
+      commands: [cmd("policy", "", false), `./mcp-examiner run ${id} --steps smoke,negative,pagination,report${ep}`] });
   } else if (!c.smoke.length) {
     out.push({ group: "Complete the analysis", title: "Call the tools once (smoke test)",
       text: `Calls each of the ${plural(allowed.length, "tool")} the policy allows once, with arguments from the target's fixtures or made from the schema. The run stops at the policy's \`max_calls\` and can be resumed.`, commands: [cmd("smoke")] });
@@ -305,7 +305,7 @@ export function steps(target: Target, c: Collected): Step[] {
       text: c.previous
         ? "One listing is not the tool set: servers add, change and drop tools without notice. The monitor polls the list and records what moves."
         : "This is the only snapshot. Servers change their tools without notice. A later snapshot lets `diff` show what changed, and `monitor` polls the list for a while and records what moves.",
-      commands: c.previous ? [`./mcpa monitor ${id} --hours 1${ep}`] : [`./mcpa snapshot ${id}${ep}`, `./mcpa diff ${id}${ep}`, `./mcpa monitor ${id} --hours 1${ep}`] });
+      commands: c.previous ? [`./mcp-examiner monitor ${id} --hours 1${ep}`] : [`./mcp-examiner snapshot ${id}${ep}`, `./mcp-examiner diff ${id}${ep}`, `./mcp-examiner monitor ${id} --hours 1${ep}`] });
   }
   out.push({ group: "Keep it current", title: "Write down what this run taught",
     text: `Facts that the next run or an agent should not have to find again go into \`${rel(target.dir)}/skills/\` (how to call the tools, traps, working calls) and the Known section of \`${policyFile}\`. To hand the findings to the server's owner, export them as JSON lines.`,
@@ -401,7 +401,7 @@ export function build(target: Target, endpoint: string, date: string): { file: s
   const stageCmd = (id: string): string => {
     const first = Object.keys(target.policy.endpoints)[0];
     const dated = !["snapshot", "monitor", "eval", "run"].includes(id) && date !== TODAY;
-    return `./mcpa ${id} ${target.id}${endpoint !== first ? ` --endpoint ${endpoint}` : ""}${dated ? ` --date ${date}` : ""}`;
+    return `./mcp-examiner ${id} ${target.id}${endpoint !== first ? ` --endpoint ${endpoint}` : ""}${dated ? ` --date ${date}` : ""}`;
   };
   const tlink = (name: string | null): string => (name === null ? "<span class=dim>whole endpoint</span>" : toolIndex.has(name) ? `<a href="#t-${toolIndex.get(name)}">${code(name)}</a>` : code(name));
   const n = (s: Severity) => c.findings.filter((f) => f.severity === s).length;
@@ -456,7 +456,7 @@ ${table(["Stage", "State", "What it does, and its command", "On this date", "Fin
     number++;
     return `<li><b>${esc(s.title)}</b><p>${stepText(s.text)}</p>${s.commands.length ? `<pre class=cmd>${s.commands.map(esc).join("\n")}</pre>` : ""}</li>`;
   }).join("")}</ol>`).join("")}
-<p class=dim>Stage data is kept per day. ${date === TODAY ? `These commands add to this report while it is still ${esc(date)}. On a later day they start that day's data: add <code>--date ${esc(date)}</code> to keep adding here, or run <code>./mcpa run ${esc(target.id)}</code> for a fresh report.` : `The commands carry <code>--date ${esc(date)}</code> so that they add to this report. For a fresh one, run <code>./mcpa run ${esc(target.id)}</code>.`} Run <code>./mcpa</code> alone for every command and option.</p>`);
+<p class=dim>Stage data is kept per day. ${date === TODAY ? `These commands add to this report while it is still ${esc(date)}. On a later day they start that day's data: add <code>--date ${esc(date)}</code> to keep adding here, or run <code>./mcp-examiner run ${esc(target.id)}</code> for a fresh report.` : `The commands carry <code>--date ${esc(date)}</code> so that they add to this report. For a fresh one, run <code>./mcp-examiner run ${esc(target.id)}</code>.`} Run <code>./mcp-examiner</code> alone for every command and option.</p>`);
 
   // ---- findings
   const unexplained = new Set<string>();
@@ -472,7 +472,7 @@ ${table(["Stage", "State", "What it does, and its command", "On this date", "Fin
     const anyEvidence = list.some((f) => evidence(f.evidence));
     const guide = c.style?.rules.find((r) => `style-${r.id}` === rule);
     const judged = guide ? `<p class=dim>Rule ${code(guide.id)} of <a href="#style">${esc(c.style!.name)}</a>, level ${guide.level.toUpperCase()}.${list[0]!.source !== "style" ? ` Judged by ${code(list[0]!.source)}: an opinion, read the quote before acting on it.` : ""}</p>`
-      : list[0]!.source !== "mcpa" ? `<p class=dim>Judged by ${code(list[0]!.source)}. An opinion: read the quote before acting on it.</p>` : "";
+      : /^(model|agent):/.test(list[0]!.source) ? `<p class=dim>Judged by ${code(list[0]!.source)}. An opinion: read the quote before acting on it.</p>` : "";
     const exp = ex ? `<dl class=exp><dt>Why it matters</dt><dd>${md(ex.why)}</dd>${ex.fix ? `<dt>${ex.use ? "If you run the server" : "What to change"}</dt><dd>${md(ex.fix)}</dd>` : ""}${ex.use ? `<dt>${ex.fix ? "If you only use it" : "What to do"}</dt><dd>${md(ex.use)}</dd>` : ""}</dl>` : "";
     const values = list.flatMap((f) => (Array.isArray(f.evidence) && f.evidence.every((v: Json) => typeof v === "string") ? (f.evidence as string[]) : []));
     const common = list.length >= 6 ? tally(values, (v) => v).filter(([, k]) => k > 1).slice(0, 8) : [];
@@ -618,7 +618,7 @@ ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => 
     const whyNot = (t: string): string => {
       if (!reviewed) return "<span class=dim>not run</span>";
       if (notRead.has(t)) return "<span class=dim>The reviewer returned nothing for this tool.</span>";
-      return `<span class=dim>Read by the reviewer and not named. It was not asked about this pair, so no reason is recorded; <code>./mcpa review ${esc(target.id)} --pairs</code> asks.</span>`;
+      return `<span class=dim>Read by the reviewer and not named. It was not asked about this pair, so no reason is recorded; <code>./mcp-examiner review ${esc(target.id)} --pairs</code> asks.</span>`;
     };
     const pairCell = (t: string): string => pairsOf(t).map((p) => {
       const other = p.a === t ? p.b : p.a;
@@ -661,7 +661,7 @@ ${table(["Tool", "Named by", "Measured: reads like (score 0 to 1)", "Judged"], n
 <p>${reqCounts(c.violations) || "No violations."}</p>${doubtedRules.length ? `<p>${plural(doubtedRules.length, "rule")} of the guide ${doubtedRules.length === 1 ? "is" : "are"} marked <span class=doubt style="margin-left:0">questionable</span>: the guide itself doubts the rule or its level, for the reason given <a href="#style-doubt">below</a>. Such a rule is still checked, and its violations are counted apart.</p>` : ""}
 <p>${plural(c.coverage.length, "rule")}: ${count("checked")} checked on this date, ${failing.length} of them not followed. ${count("needs a reader")} need a reader, ${count("not run")} wait for the smoke test, ${count("not checked")} have no check yet. A rule that was not checked is not a pass.</p>
 ${table(["Rule", "Level", "Checked", "Result", "What it asks"], c.coverage.map((r) => {
-      return [code(r.rule.id), `${reqMark(r.rule.level as Requirement)}${doubtMark(`style-${r.rule.id}`)}`, esc(r.how === "listing" ? "from the listing" : r.how === "calls" ? "by calling" : r.how === "other rules" ? "by the analyzer's own rules" : r.how === "reader" ? "by a reader" : "not checked"), resultOf(r), md(r.rule.title)];
+      return [code(r.rule.id), `${reqMark(r.rule.level as Requirement)}${doubtMark(`style-${r.rule.id}`)}`, esc(r.how === "listing" ? "from the listing" : r.how === "calls" ? "by calling" : r.how === "other rules" ? "by the examiner's own rules" : r.how === "reader" ? "by a reader" : "not checked"), resultOf(r), md(r.rule.title)];
     }))}
 ${doubtedRules.length ? `<h3 id=style-doubt>Rules marked questionable</h3>
 <p class=dim>What the guide says against its own rule. Decide these in the guide: change the rule or its level, or remove the mark.</p>
@@ -675,7 +675,7 @@ ${[...Map.groupBy(c.violations, (f) => f.rule).values()].sort((a, b) => REQUIREM
   // ---- policy
   const decisions = tools.map((t) => p.decide(t));
   sheet("policy", "Policy in force", `
-<p>The policy in <code>${esc(rel(target.dir))}/policy.md</code> decides what the analyzer may do to this server. Every call passes its gate; a tool the gate refuses is never called.</p>
+<p>The policy in <code>${esc(rel(target.dir))}/policy.md</code> decides what the examiner may do to this server. Every call passes its gate; a tool the gate refuses is never called.</p>
 ${table(["Setting", "Value"], [
     ["Tools that may be called", `${code(p.callMode)}; ${decisions.filter(([a]) => a).length} of ${decisions.length} listed tools pass the gate`],
     ["Allow and deny patterns", `${p.allow.length} allow, ${p.deny.length} deny`],
@@ -789,8 +789,8 @@ document.querySelectorAll('a.tile[data-only]').forEach(a=>a.addEventListener('cl
 <main>
 ${sheets.join("\n")}
 </main>
-<footer><p>Built ${esc(now())} by mcp-analyzer from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. Every number is recomputed from those records on each build. No result content is printed here: counts, shapes, text of the listing quoted as evidence, and scrubbed messages only.</p>
-<p>Build it again: <code>./mcpa report ${esc(target.id)}${endpoint !== Object.keys(p.endpoints)[0] ? ` --endpoint ${esc(endpoint)}` : ""}${date !== TODAY ? ` --date ${esc(date)}` : ""}</code>. Each build is a new file; this one is <code>${esc(path.basename(file))}</code>.</p></footer>
+<footer><p>Built ${esc(now())} by mcp-examiner from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. Every number is recomputed from those records on each build. No result content is printed here: counts, shapes, text of the listing quoted as evidence, and scrubbed messages only.</p>
+<p>Build it again: <code>./mcp-examiner report ${esc(target.id)}${endpoint !== Object.keys(p.endpoints)[0] ? ` --endpoint ${esc(endpoint)}` : ""}${date !== TODAY ? ` --date ${esc(date)}` : ""}</code>. Each build is a new file; this one is <code>${esc(path.basename(file))}</code>.</p></footer>
 <script>${js}
 </script>
 </html>

@@ -1,11 +1,11 @@
-# mcp-analyzer
+# mcp-examiner
 
 Analyzes any MCP (Model Context Protocol) server: listing, protocol, tools. It reads
 the tool listing, checks the protocol, calls the tools that are safe to call, repeats
 those calls with one mistake at a time, and writes one HTML report that says what was
 found, why it matters and what to do next.
 
-The analyzer knows nothing about any particular server. Everything specific to a
+The examiner knows nothing about any particular server. Everything specific to a
 server lives in a target directory: a policy that says what may be done to it, and
 skills that hold what has been learned about it.
 
@@ -34,7 +34,7 @@ The repository holds a small MCP server with planted defects, and a target for i
 The server is started as a local child process. Nothing leaves the machine.
 
 ```
-./mcpa run stub
+./mcp-examiner run stub
 ```
 
 This takes a few seconds and prints one block per stage:
@@ -44,14 +44,14 @@ This takes a few seconds and prints one block per stage:
 8 tools -> out/stub/snapshots/main.<date>T<time>.json
 
 == conformance
-warning  capability-served-not-declared             1
+note     capability-served-not-declared             1
 ...
 == smoke
 [  1/9]    0.00s ok              search_notes
 [  8/9]        - not_called      delete_note  calls.deny matches (delete_*)
 ...
 == report
-24 findings: 2 errors, 8 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.<date>T<time>.html
+23 findings: 2 errors, 7 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.<date>T<time>.html
 
 What to do next (the report says why):
   1. Read the 2 errors first
@@ -78,7 +78,7 @@ only the stages that read the listing run. These are other people's services: ke
 it that way unless you have a reason, and read the policy first.
 
 ```
-./mcpa run microsoft-learn --steps snapshot,conformance,lint,report
+./mcp-examiner run microsoft-learn --steps snapshot,conformance,lint,report
 ```
 
 `everything` is the MCP project's reference server, run over stdio with `npx`. It
@@ -86,7 +86,7 @@ is a real server on your own machine, so its policy allows the read-only tools a
 every mechanical stage runs. The first command downloads the package from npm:
 
 ```
-./mcpa run everything
+./mcp-examiner run everything
 ```
 
 ## Reading the report
@@ -99,9 +99,9 @@ The page has up to eight parts, in this order.
 | What to do next       | Numbered steps with the commands to run, worked out from this report's data.                     |
 | Findings              | One row per rule. Open a row for why it matters, what to change and every tool it was seen on.   |
 | Tool overlap          | Tools that could answer the same request: a count from the words beside a reviewer's judgement.  |
-| Style guide           | Only with a `style.md`: one row per rule of the target's own guide, and the tools that depart.    |
+| Style guide           | Only with a `style.md`: one row per rule of the target's own guide, and the tools that depart.   |
 | Each stage in numbers | What each stage measured: how the calls went, how wrong calls were answered, how paging behaves. |
-| Policy in force       | What the analyzer was allowed to do, and the gate's reason for every tool it did not call.       |
+| Policy in force       | What the examiner was allowed to do, and the gate's reason for every tool it did not call.       |
 | Every tool            | One row per tool: gate decision, smoke result, wrong calls accepted, links to its findings.      |
 
 Findings are grouped by how they were found: read from the listing, seen in the
@@ -132,7 +132,7 @@ missed. The judged one is what a reviewer said after reading the listing (step 7
 until a review has run, only the measured column is filled. A tool named by both is
 the strongest case. The review also asks the reviewer about each pair the count names,
 so a pair it sees no overlap in carries its reason: what tells the two tools apart, or that they are variants of one tool for another kind of object.
-`./mcpa review my-server --pairs` asks only that and adds it to the judgements of the
+`./mcp-examiner review my-server --pairs` asks only that and adds it to the judgements of the
 date.
 
 Start with "What to do next". The `report` command prints the same steps on the
@@ -146,14 +146,14 @@ Each step says what is sent to the server. Until step 4 no tool is called.
 ### 1. Create the target
 
 ```
-./mcpa new my-server
+./mcp-examiner new my-server
 ```
 
 This copies `targets/_template/` to `targets/my-server/`. The new policy allows
 nothing: no tool calls, only the shape of results stored, nothing sent to a model.
 
 For a server whose name, endpoints or tool listing should not be committed, use
-`./mcpa new my-server --local`. The target then lives in `targets-local/`, which git
+`./mcp-examiner new my-server --local`. The target then lives in `targets-local/`, which git
 ignores. Every command works the same. Output under `out/` is never committed, for
 any target.
 
@@ -177,17 +177,17 @@ The ways to reach a server:
 | over HTTP, OAuth                | `"auth": { "method": "oauth" }`, then log in as below                                          |
 
 The policy names an environment variable, never the token or key itself; set the
-variable in the shell that runs `./mcpa`. A header from `headers_env` can be combined
+variable in the shell that runs `./mcp-examiner`. A header from `headers_env` can be combined
 with any `auth.method`. A stdio server is started from the repository root with a
 small environment; pass more with `"env": { "NAME": "value" }` on the endpoint, where
 `"$env:NAME"` as the value takes it from your shell. Every key is described in
 [agent_docs/design-target-policy.md](agent_docs/design-target-policy.md).
 
 For OAuth, log in once. A browser opens; the tokens are stored under
-`~/.config/mcp-analyzer/`, outside the repository.
+`~/.config/mcp-examiner/`, outside the repository.
 
 ```
-./mcpa auth my-server login
+./mcp-examiner auth my-server login
 ```
 
 Fill in the prose sections of the policy as well: who owns the server, who agreed to
@@ -196,7 +196,7 @@ the analysis, which account is used. The next person to run it reads that first.
 ### 3. Look without calling anything
 
 ```
-./mcpa run my-server
+./mcp-examiner run my-server
 ```
 
 With `calls.mode` still `none`, this captures the listing, checks the protocol and
@@ -207,7 +207,7 @@ descriptions, schemas and annotations.
 ### 4. Decide what may be called
 
 ```
-./mcpa policy my-server
+./mcp-examiner policy my-server
 ```
 
 This lists every tool with the gate's decision and its reason. Then set `calls` in
@@ -226,7 +226,7 @@ the policy:
 `calls.deny` wins over everything. `readOnlyHint` is the server's own claim, so read
 the descriptions and deny every tool that writes, sends or costs money, whatever its
 annotations say. The report's first step names tools that are marked read-only and
-named like a write. Run `./mcpa policy my-server` again to check the patterns match.
+named like a write. Run `./mcp-examiner policy my-server` again to check the patterns match.
 
 Set `data.store_results` at the same time. `shape` keeps only the structure of a
 result, `redacted` keeps the structure with the values replaced, `full` keeps the
@@ -235,7 +235,7 @@ result. Stage data stays out of git in every mode.
 ### 5. Call the tools
 
 ```
-./mcpa run my-server
+./mcp-examiner run my-server
 ```
 
 A new snapshot is captured and the dynamic stages now do their work. Smoke
@@ -249,7 +249,7 @@ The report lists the tools that did not answer. Try a call by hand, through the 
 gate:
 
 ```
-./mcpa call my-server search_notes --args '{"query": "note", "limit": 5}'
+./mcp-examiner call my-server search_notes --args '{"query": "note", "limit": 5}'
 ```
 
 Write each working call into `fixtures.json` in `targets/my-server/skills/`. A
@@ -265,10 +265,10 @@ fixture can save a value from its result for a later one:
 Then call the ones that failed again and let the later stages use the new answers:
 
 ```
-./mcpa smoke my-server --retry
-./mcpa negative my-server
-./mcpa pagination my-server
-./mcpa report my-server
+./mcp-examiner smoke my-server --retry
+./mcp-examiner negative my-server
+./mcp-examiner pagination my-server
+./mcp-examiner report my-server
 ```
 
 The format is in
@@ -280,7 +280,7 @@ The format is in
 do tools overlap, are side effects stated. Nothing is sent to the server.
 
 ```
-./mcpa review my-server --worksheet
+./mcp-examiner review my-server --worksheet
 ```
 
 With `--worksheet` nothing is sent to a model either. The command writes a file that
@@ -293,18 +293,18 @@ shows the size first and sends nothing.
 
 ```
 export OPENROUTER_API_KEY=...
-./mcpa review my-server --estimate
-./mcpa review my-server --model <model id>
-./mcpa eval my-server --estimate
-./mcpa eval my-server --model <model id> --runs 3
+./mcp-examiner review my-server --estimate
+./mcp-examiner review my-server --model <model id>
+./mcp-examiner eval my-server --estimate
+./mcp-examiner eval my-server --model <model id> --runs 3
 ```
 
 `eval` gives a model the questions in the target's `tasks.json` and the tools, through
 the policy gate, and grades the answers. By default the model finds tools as a client
 with a large catalogue does: it sees each name and the first sentence of the
 description, and loads full definitions with a search (`--tools search`). `--tools
-all` sends every definition with every request instead. `MCPA_LLM_BASE_URL`,
-`MCPA_LLM_API_KEY` and `MCPA_MODEL` override the defaults.
+all` sends every definition with every request instead. `MCPE_LLM_BASE_URL`,
+`MCPE_LLM_API_KEY` and `MCPE_MODEL` override the defaults.
 
 A target can carry its own model settings in the policy: `llm.base_url` pins the
 endpoint, `llm.api_key_env` names the environment variable that holds its key (the
@@ -328,14 +328,14 @@ and the guide as prose. Each rule names a generic check and gives it its data.
 ```
 
 ```
-./mcpa style my-server
+./mcp-examiner style my-server
 ```
 
 A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY after
 the rule. Violations are counted apart from errors, warnings and notes: a guide is a
 convention, and a tool name in another form breaks nothing by itself. The report gets
 a "Style guide" part with one row per rule: how it was checked and how many tools
-depart from it. `./mcpa findings my-server --style` prints them. A rule can carry
+depart from it. `./mcp-examiner findings my-server --style` prints them. A rule can carry
 `"questionable"` with a sentence on why it, or its level, is in doubt; it is still
 checked, and the report marks it and counts its violations apart. Rules that need a
 reader are added to the review worksheet. `targets/stub/style.md` is an example, and
@@ -347,9 +347,9 @@ the format is in
 Servers change their tools without notice.
 
 ```
-./mcpa snapshot my-server
-./mcpa diff my-server
-./mcpa monitor my-server --hours 1
+./mcp-examiner snapshot my-server
+./mcp-examiner diff my-server
+./mcp-examiner monitor my-server --hours 1
 ```
 
 A later snapshot lets `diff` show what was added, removed, renamed or
@@ -371,7 +371,7 @@ server start from there.
 | `review`                                      | nothing                                               | the tool listing                         |
 | `eval`                                        | tool calls a model chooses, if the policy allows them | the listing, the skills and tool results |
 
-Run `./mcpa` with no arguments for every command and option.
+Run `./mcp-examiner` with no arguments for every command and option.
 
 ## Safety defaults
 
@@ -380,7 +380,7 @@ Run `./mcpa` with no arguments for every command and option.
 - Every message to a server passes one gate that applies the policy. `calls.deny`
   wins over `calls.allow` and over annotations.
 - Tokens and API keys are read from the environment or from
-  `~/.config/mcp-analyzer/`. They never enter the repository or a record.
+  `~/.config/mcp-examiner/`. They never enter the repository or a record.
 - Error messages are scrubbed of things that look like tokens, mail addresses and
   long identifiers before they are stored. Under `shape` they are not stored.
 - Nothing is sent to a model unless `llm.mode` allows it.
@@ -395,9 +395,9 @@ Run `./mcpa` with no arguments for every command and option.
 | `out/<id>/snapshots/<endpoint>.<time>.json` | the listing as captured; never overwritten                                    |
 | `out/<id>/data/<date>/<stage>/`             | stage records                                                                 |
 | `out/<id>/reports/<endpoint>.<time>.html`   | a report per build                                                            |
-| `~/.config/mcp-analyzer/`                   | OAuth tokens, outside the repository                                          |
+| `~/.config/mcp-examiner/`                   | OAuth tokens, outside the repository                                          |
 
-Everything the analyzer writes about a target is under `out/<id>/`. Snapshots and
+Everything the examiner writes about a target is under `out/<id>/`. Snapshots and
 reports carry the local time in their names (`2026-12-09T100848`), so nothing is
 overwritten and the names sort by time. A report built from another day's data has
 `.data-<date>` added.
@@ -406,7 +406,7 @@ To put the output elsewhere:
 
 | Setting                          | Effect                                                                 |
 |----------------------------------|------------------------------------------------------------------------|
-| `--out DIR` or `MCPA_OUT=DIR`    | another root for all targets; a target writes to `DIR/<id>/`           |
+| `--out DIR` or `MCPE_OUT=DIR`    | another root for all targets; a target writes to `DIR/<id>/`           |
 | `"output": { "dir": "..." }`     | in a policy: this target's directory, relative to the repository       |
 | `"output": { "reports": "..." }` | in a policy: another name or path for `snapshots`, `data` or `reports` |
 
@@ -418,16 +418,30 @@ endpoints takes `--endpoint NAME`; the default is the first one in the policy.
 
 ## When something looks wrong
 
-| What you see                              | What it means and what to do                                                 |
-|-------------------------------------------|------------------------------------------------------------------------------|
-| `no snapshot of <id>/<endpoint>`          | Nothing has been captured yet. Run `./mcpa snapshot <id>`.                   |
-| every tool is `not_called`                | The policy allows none. `./mcpa policy <id>` gives the reason for each tool. |
-| a stage says "not run" although it ran    | It ran on another day. Pass that day's `--date`, or run it again today.      |
-| a call fails with an authorization error  | `./mcpa auth <id> status`, then `refresh` or `login`.                        |
-| the policy is rejected for an unknown key | Intended: check the spelling against the key table in the policy design doc. |
-| many tools "refused a guessed call"       | The schema did not give enough to build a valid call. Add fixtures (step 6). |
-| `npm run typecheck` cannot find `tsc`     | Run `npm install` once.                                                      |
+| What you see                              | What it means and what to do                                                         |
+|-------------------------------------------|--------------------------------------------------------------------------------------|
+| `no snapshot of <id>/<endpoint>`          | Nothing has been captured yet. Run `./mcp-examiner snapshot <id>`.                   |
+| every tool is `not_called`                | The policy allows none. `./mcp-examiner policy <id>` gives the reason for each tool. |
+| a stage says "not run" although it ran    | It ran on another day. Pass that day's `--date`, or run it again today.              |
+| a call fails with an authorization error  | `./mcp-examiner auth <id> status`, then `refresh` or `login`.                        |
+| the policy is rejected for an unknown key | Intended: check the spelling against the key table in the policy design doc.         |
+| many tools "refused a guessed call"       | The schema did not give enough to build a valid call. Add fixtures (step 6).         |
+| `npm run typecheck` cannot find `tsc`     | Run `npm install` once.                                                              |
 
 ## For agents
 
 See [CLAUDE.md](CLAUDE.md).
+
+## Tests
+
+```
+npm test
+```
+
+The tests use Node's own runner and need no install. They cover the gate's
+decisions, redaction, how answers are classed, and the findings the stub server
+is known to raise (`test/stub-findings.json`).
+
+## License
+
+[Apache License 2.0](LICENSE).

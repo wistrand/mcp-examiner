@@ -27,7 +27,7 @@
 # Policy: stub notes server
 
 The server under `examples/stub-server.ts`, bundled with this repository to try the
-analyzer on. It keeps ten made-up notes in memory and forgets everything on exit.
+examiner on. It keeps ten made-up notes in memory and forgets everything on exit.
 
 ## Scope
 

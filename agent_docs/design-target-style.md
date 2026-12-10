@@ -1,6 +1,6 @@
 # Design: target style guide
 
-A target can carry its owner's rules for what a model sees. The analyzer checks
+A target can carry its owner's rules for what a model sees. The examiner checks
 them and the report shows, rule by rule, what holds. The code is `src/style.ts`;
 `targets/stub/style.md` is the worked example.
 
@@ -59,14 +59,14 @@ seen from outside, so a report could never say whether they hold.
 |-------------|------------------------------------------------|-----------------|
 | listing     | the snapshot                                   | `static`        |
 | calls       | the smoke records: shapes and sizes            | `dynamic`       |
-| other rules | findings of the analyzer's own rules (`adopt`) | as the original |
+| other rules | findings of the examiner's own rules (`adopt`) | as the original |
 | reader      | a question added to the review rubric          | `model-review`  |
 | not checked | nothing yet (`none`)                           | no finding      |
 
 - The checks on results read the stored shape, so they work under `shape`
   storage and never need result content.
-- `adopt` takes up findings of the listed analyzer rules as violations of the
-  guide. The analyzer's findings stay where they are with their own severity:
+- `adopt` takes up findings of the listed examiner rules as violations of the
+  guide. The examiner's findings stay where they are with their own severity:
   the defect is an error or warning by measurement and a violation by the guide.
 - A `reader` rule becomes a rubric row (`review.rubricFor`). What the reviewer
   raises on it is a style violation at the guide's level: `review.findings` sets

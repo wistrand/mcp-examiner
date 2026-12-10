@@ -32,7 +32,8 @@ patterns) say so in their message.
 
 `lint.likeness` scores every pair of tools on what a model reads to choose one:
 the cosine of the two descriptions, with words weighted by how rare they are in
-the listing, averaged with the share of parameter names in common. A pair at
+the listing, averaged with the share of parameter names in common, each name weighted the
+same way. A pair at
 `LIKENESS_MIN` or above raises `tools-read-alike` on both tools. It is a count of
 words: it finds tools that read alike, not tools that do the same thing. The
 review rule `tool-overlap` is the judgement on that, and the report shows the two
@@ -59,7 +60,8 @@ and everything else. An answered wrong call is the server's fault only when the
 tool's schema forbids it: then it is `invalid-input-accepted`, a warning. When
 the schema allows the call (an open schema takes any extra parameter, a text
 with no `minLength` may be empty) the server did what it declared, and the
-finding is `schema-permits-mistake`, a note about the schema. Each case records
+finding is `schema-permits-mistake`, a note about the schema. An empty success
+stays a warning either way: it misleads whatever the schema allows. Each case records
 `allowed_by_schema`; for older records `allowedBySchema` in `src/negative.ts`
 works it out from the kind of mistake.
 
@@ -77,7 +79,7 @@ the batch or a rule not in the rubric are dropped and counted in `dropped_rows`.
 
 Worksheet mode exists because the cheapest capable reviewer is often the coding
 agent already in the session, and because it works under `llm.mode` `off`: nothing
-is sent by the analyzer.
+is sent by the examiner.
 
 ## Eval
 

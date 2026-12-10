@@ -9,7 +9,7 @@ goes wrong and what the code does about it.
   back; some servers page the list. `Session.listAll` follows `nextCursor`;
   conformance lists twice; `monitor` watches over time.
 - **A client's view is not the listing.** Agent hosts prefix tool names, cut long
-  descriptions and drop `title` and annotations. Capture with `./mcpa snapshot`,
+  descriptions and drop `title` and annotations. Capture with `./mcp-examiner snapshot`,
   never from what a coding agent sees of its own tools.
 - **Annotations are sparse and sometimes wrong.** Missing `readOnlyHint` means
   false by the specification, so the gate skips the tool. A wrong `true` is the
@@ -20,7 +20,7 @@ goes wrong and what the code does about it.
   `calls.operations`; a read-only annotation on such a tool is a claim about every
   operation behind it.
 - **Failure inside success.** A result without `isError` whose payload says
-  `{"error": ...}` or `"status": "error"`. `hiddenError` in `src/client.ts` looks
+  `{"error": ...}`, `"status": "error"`, `"success": false` or `"ok": false`. `hiddenError` in `src/client.ts` looks
   for it; it is a heuristic over key names and will miss other shapes.
 - **Three error channels.** JSON-RPC error, result with `isError`, HTTP status.
   Servers mix them for the same kind of mistake. `classify` keeps them apart and

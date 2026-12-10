@@ -39,7 +39,7 @@ export interface Finding {
   requirement?: Requirement;
 }
 
-export function finding(rule: string, severity: Severity, level: Level, message: string, tool: string | null = null, evidence?: Json, source = "mcpa"): Finding {
+export function finding(rule: string, severity: Severity, level: Level, message: string, tool: string | null = null, evidence?: Json, source = "mcpe"): Finding {
   const out: Finding = { rule, severity, level, source, tool, message };
   if (evidence !== undefined) out.evidence = evidence;
   return out;
@@ -99,7 +99,9 @@ export function shape(x: Json, at = "", out: Record<string, string> = {}, limit 
   return out;
 }
 
-const KEEP_KEYS = /(type|status|kind|category|level|severity|protocol|error|message|code|format|unit|currency|lang)/i;
+const KEEP_WORDS = new Set(["type", "status", "kind", "category", "level", "severity", "protocol", "error", "message", "code", "format", "unit", "currency", "lang"]);
+/** True when one whole word of the key (error_code, statusCode) is in the list. A substring does not count: passcode, information. */
+const keepKey = (key: string): boolean => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).some((w) => KEEP_WORDS.has(w));
 const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 /** Replace every string that could identify a person or hold a secret. Keeps types, dates and enum-like fields. */
@@ -107,10 +109,10 @@ export function redact(x: Json, key = ""): Json {
   if (Array.isArray(x)) return x.map((v) => redact(v, key));
   if (isObject(x)) return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, redact(v, k)]));
   if (typeof x !== "string" || x === "") return x;
-  if (DATE.test(x) || (KEEP_KEYS.test(key) && x.length < 40 && !x.includes(" "))) return x;
+  if (DATE.test(x) || (keepKey(key) && x.length < 40 && !x.includes(" ") && !x.includes("@"))) return x;
   const kind = /^[^@\s]+@[^@\s]+$/.test(x) ? "email"
-    : /^[\d.]+$|^[0-9a-f:]+$/i.test(x) && x.length > 6 ? "ip"
     : /^[0-9a-f]{16,}$/i.test(x) ? "hex"
+    : /^\d{1,3}(\.\d{1,3}){3}$/.test(x) || (/^[0-9a-f:]+$/i.test(x) && x.includes(":") && x.length > 6) ? "ip"
     : x.startsWith("http") ? "url"
     : x.includes(" ") ? "text" : "token";
   return `<redacted ${kind} len=${x.length}>`;
@@ -139,6 +141,7 @@ export function redactResult(result: Json): Json {
 export function scrub(text: unknown, limit = 300): string {
   return String(typeof text === "string" ? text : JSON.stringify(text))
     .replace(/https?:\/\/\S+/g, "<url>")
+    .replace(/[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}/g, "<mail>")
     .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, "<ip>")
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, "<token>")
     .slice(0, limit);

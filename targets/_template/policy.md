@@ -15,7 +15,7 @@
 
 # Policy: TARGET_ID
 
-The block above is enforced by the analyzer. The text below is for the people and
+The block above is enforced by the examiner. The text below is for the people and
 agents who run it: write down why each setting is what it is. Every key is described
 in `agent_docs/design-target-policy.md`.
 

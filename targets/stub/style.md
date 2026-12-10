@@ -54,7 +54,7 @@
 A small guide for the bundled stub server. It exists to show the format and to
 exercise every kind of check; the stub breaks several of its rules on purpose.
 
-The block above is what the analyzer checks. Each rule has an id, a level and a
+The block above is what the examiner checks. Each rule has an id, a level and a
 check. The checks and their keys are listed in `CHECKS` in `src/style.ts` and
 described in `agent_docs/design-target-style.md`.
 
