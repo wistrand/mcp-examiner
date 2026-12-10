@@ -6,6 +6,7 @@
  *
  * Packed: the target's directory; per endpoint the two newest snapshots up to the date (the second is what
  * diff compares with); the records of the date; per endpoint the newest report of the date.
+ * Added: a readme on how to use the pack and `pack.json`, both in the output directory, where they replace nothing.
  * Left out: login state, which is never under the repository; older dates, snapshots and reports; and the
  * files a harness run was started with, which name paths of this machine.
  *
@@ -17,7 +18,12 @@ import zlib from "node:zlib";
 import { now } from "./records.ts";
 import * as snapshot from "./snapshot.ts";
 import { ROOT, TargetError, stamp } from "./target.ts";
+import { readJson } from "./records.ts";
 import type { Target } from "./target.ts";
+
+const PACKAGE = readJson(path.join(ROOT, "package.json")) ?? {};
+const HOME: string = String(PACKAGE.homepage ?? "https://mcp-examiner.org");
+const REPOSITORY: string = String(PACKAGE.repository?.url ?? "https://github.com/wistrand/mcp-examiner.git").replace(/^git\+/, "");
 
 export interface Entry {
   /** The path in the zip: relative, with forward slashes. */
@@ -138,7 +144,51 @@ export function run(target: Target, date: string): { file: string; files: number
     not_packed: "login state, older dates, and the files a harness run was started with",
     files: list.map((e) => e.name),
   };
+  const report = list.find((e) => e.name.endsWith(".html"))?.name;
+  const dated = ` --date ${date}`;
+  // Under the output directory, which git ignores and where no other readme is: it replaces nothing in a clone, and
+  // a second pack unpacked beside it has its own. First in the zip, so a listing shows it first.
+  const readme = `# Pack of the target ${target.id}
+
+Made ${note.packed_at} by mcp-examiner (${HOME}). It holds the target
+\`${target.id}\`, its records of ${date}, the snapshots they are about${report ? " and the report built from them" : ""}.
+
+## Use
+
+1. Get a clone of mcp-examiner and Node 26:
+
+       git clone ${REPOSITORY}
+       cd mcp-examiner
+
+2. Unpack this zip at the root of the clone. Its names are the paths of a clone:
+   the target lands in \`${inRoot(target.dir)}/\` and its output in \`${base}/\`.
+
+3. Then any of these:
+
+   - Read the report: ${report ? `open \`${report}\` in a browser.` : "none was packed; build one with the next command."}
+   - Build the report again: \`./mcp-examiner report ${target.id}${dated}\`
+   - See the findings as data: \`./mcp-examiner findings ${target.id}${dated}\`
+   - See what the policy allows: \`./mcp-examiner policy ${target.id}\`
+   - Run the stages again, as of now: \`./mcp-examiner run ${target.id}\`
+
+   The first four need no network and no login. Running the stages reaches the
+   server.${target.policy.authMethod === "none" ? "" : ` Login state is not in the pack: \`./mcp-examiner auth ${target.id} login\` first.`}
+
+Read \`${inRoot(target.dir)}/policy.md\` before running anything: it says what may be
+called and why.
+
+## Mind
+${target.local ? `
+- This is a local target. The pack names it and its endpoints: keep it out of
+  the repository, and pass it on only to people who may see the target.` : ""}${target.policy.storeResults === "full" ? `
+- The policy stores results in full, so the records hold what the tools returned.` : `
+- The policy stores results as \`${target.policy.storeResults}\`, not in full.`}
+- A clone that already has this target gets its policy and skills replaced by
+  the ones here, if you let the unpacking overwrite them.
+- \`${base}/pack.json\` lists every file of the pack.
+`;
   const parts = [
+    { name: `${base}/README.md`, data: Buffer.from(readme), modified: new Date() },
     ...list.map((e) => ({ name: e.name, data: fs.readFileSync(e.file), modified: fs.statSync(e.file).mtime })),
     { name: `${base}/pack.json`, data: Buffer.from(JSON.stringify(note, null, 1) + "\n"), modified: new Date() },
   ];

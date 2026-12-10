@@ -71,12 +71,8 @@ What to do next (the report says why):
 | style       | checks the listing and the results against the target's own `style.md`, if it has one          |
 | report      | recomputes all findings from the stored records and writes the HTML page                       |
 
-`./mcp-examiner pack stub` puts the target, its newest records and snapshots and
-its newest report into one zip under `out/stub/packs/`. Unpacked at the root of a
-clone of this repository, the files land where the examiner looks for them: the
-report opens, `report` builds it again, and the stages run again. Login state is
-never packed. A pack of a target under `targets-local/` names that target, so it
-goes only to people who may see it.
+To hand a target and its results to someone else, see
+[Sharing a target and its results](#sharing-a-target-and-its-results).
 
 Open the report file the last line names. The stub's policy and skills in `targets/stub/`
 are a worked example of everything described below.
@@ -414,6 +410,74 @@ harness reads them. Claude Code is started with no built-in tool, so such text
 cannot make it read or write a file. Codex keeps its shell: its sandbox stops
 writes and the network, not reads. Weigh that before giving Codex a server you
 do not trust.
+
+## Sharing a target and its results
+
+`pack` writes one zip that holds a target and its newest results. Someone with a
+clone of this repository unpacks it and has the same target, records and report.
+
+### Make a pack
+
+```
+./mcp-examiner pack my-server
+```
+
+The last line names the file: `out/my-server/packs/my-server.<date>.<time>.zip`.
+`--date 2026-12-09` packs another day's records in place of the newest.
+
+| In the pack                             | Why                                                       |
+|-----------------------------------------|-----------------------------------------------------------|
+| the target's directory                  | the policy, the skills, the style guide, the readme       |
+| the records of one date                 | what every stage wrote, so the report can be built again  |
+| the two newest snapshots per endpoint   | the listing the records are about, and the one before it  |
+| the newest report of that date          | to open at once                                           |
+| `README.md` in the output directory     | how to use the pack; it replaces no file of a clone       |
+| `pack.json`                             | when it was packed, for which date, and every file's name |
+
+Not in the pack: login state, older dates, and the files a harness run was started
+with.
+
+### Use a pack
+
+1. Get a clone of this repository and Node 26:
+
+   ```
+   git clone https://github.com/wistrand/mcp-examiner.git
+   cd mcp-examiner
+   ```
+
+2. Unpack the zip at the root of the clone:
+
+   ```
+   unzip my-server.2026-12-10.2026-12-10T171551.zip
+   ```
+
+   The names in the zip are the paths of a clone, so the target lands in
+   `targets/my-server/` (or `targets-local/my-server/`) and its output in
+   `out/my-server/`.
+
+3. Then any of these:
+
+   | To                              | Do                                                                 |
+   |---------------------------------|--------------------------------------------------------------------|
+   | read the report                 | open the file under `out/my-server/reports/` in a browser          |
+   | build the report again          | `./mcp-examiner report my-server --date 2026-12-10`                |
+   | see the findings as data        | `./mcp-examiner findings my-server --date 2026-12-10`              |
+   | run the stages again, as of now | `./mcp-examiner run my-server`                                     |
+   | see what the policy allows      | `./mcp-examiner policy my-server`                                  |
+
+   The date is the one in the zip's name. Reading the report and building it
+   again need no network and no login. Running the stages again reaches the
+   server: a target with a login needs `./mcp-examiner auth my-server login` first.
+
+### Before you send one
+
+- A pack of a target under `targets-local/` names the target and its endpoints.
+  Send it only to people who may see that target.
+- With `"store_results": "full"` in the policy, the records hold what the tools
+  returned. `pack` says so when it writes the file.
+- `unzip` asks before it replaces a file. A pack of a target that the clone
+  already has replaces that target's policy and skills if you say yes.
 
 ## What each command sends
 

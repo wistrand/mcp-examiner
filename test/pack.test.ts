@@ -65,6 +65,9 @@ test("pack: a target and its output, named as a clone has them", () => {
     assert.ok(names.every((n) => !n.startsWith("/") && !n.split("/").includes("..")), "every name stays inside the clone");
     assert.ok(names.every((n) => n.startsWith("targets/stub/") || n.startsWith("out/stub/")), names.join(" "));
     for (const want of ["targets/stub/policy.md", "targets/stub/README.md", "out/stub/pack.json"]) assert.ok(names.includes(want), want);
+    // The pack's own readme is first, and where it replaces no file of a clone.
+    assert.equal(names[0], "out/stub/README.md");
+    assert.match(unzip(fs.readFileSync(file)).get("out/stub/README.md")!.toString(), /Unpack this zip at the root of the clone/);
     assert.equal(names.filter((n) => /^out\/stub\/snapshots\/main\..+\.json$/.test(n)).length, 1);
     assert.equal(names.filter((n) => /^out\/stub\/reports\/main\..+\.html$/.test(n)).length, 1);
     assert.ok(names.some((n) => n.startsWith(`out/stub/data/${day}/`)));

@@ -32,7 +32,7 @@ What to do next (the report says why):
   1. Read the 2 errors first
   ...</code></pre>
 <p>Open the report in a browser. The policy and skills in <code>targets/stub/</code> are a worked example of everything below.</p>
-<p><code>./mcp-examiner pack stub</code> puts the target, its newest records and snapshots and its newest report into one zip under <code>out/stub/packs/</code>. Unpacked at the root of a clone, the files land where the examiner looks for them: the report opens, <code>report</code> builds it again, and the stages run again. Login state is never packed.</p>
+<p>To hand a target and its results to someone else, see <a href="#pack">Sharing a target and its results</a>.</p>
 <p>Each target has a brief <code>README.md</code> that says what it is and how to run it.</p>
 <p>Two more bundled targets, <code>microsoft-learn</code> and <code>aws-knowledge</code>, point at real public servers that need no login. Their policies allow no tool call, so only the stages that read the listing run: <code>./mcp-examiner run microsoft-learn --steps snapshot,conformance,lint,report</code>.</p>
 <p><code>everything</code> is the MCP project's reference server, started over stdio with <code>npx</code>. It runs on your own machine, so its policy allows the read-only tools and every mechanical stage runs: <code>./mcp-examiner run everything</code>. The first command downloads the package from npm.</p>
@@ -116,6 +116,51 @@ What to do next (the report says why):
 ./mcp-examiner monitor my-server --hours 1</code></pre>
 <p>Servers change their tools without notice. A later snapshot lets <code>diff</code> show what was added, removed, renamed or changed. Write what a run taught into the target's skills and the "Known" section of its policy, so the next run and the agents that use the server start from there.</p></li>
 </ol>
+
+<h2 id="pack">Sharing a target and its results</h2>
+<p><code>pack</code> writes one zip that holds a target and its newest results. Someone with a clone of the repository unpacks it and has the same target, records and report.</p>
+<h3>Make a pack</h3>
+<pre><code>./mcp-examiner pack my-server</code></pre>
+<p>The last line names the file: <code>out/my-server/packs/my-server.&lt;date&gt;.&lt;time&gt;.zip</code>. <code>--date 2026-12-09</code> packs another day's records in place of the newest.</p>
+<table>
+<thead><tr><th>In the pack</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>the target's directory</td><td>the policy, the skills, the style guide, the readme</td></tr>
+<tr><td>the records of one date</td><td>what every stage wrote, so the report can be built again</td></tr>
+<tr><td>the two newest snapshots per endpoint</td><td>the listing the records are about, and the one before it</td></tr>
+<tr><td>the newest report of that date</td><td>to open at once</td></tr>
+<tr><td><code>README.md</code> in the output directory</td><td>how to use the pack; it replaces no file of a clone</td></tr>
+<tr><td><code>pack.json</code></td><td>when it was packed, for which date, and every file's name</td></tr>
+</tbody>
+</table>
+<p>Not in the pack: login state, older dates, and the files a harness run was started with.</p>
+<h3>Use a pack</h3>
+<ol>
+<li>Get a clone of the repository and Node 26:
+<pre><code>git clone https://github.com/wistrand/mcp-examiner.git
+cd mcp-examiner</code></pre></li>
+<li>Unpack the zip at the root of the clone:
+<pre><code>unzip my-server.2026-12-10.2026-12-10T171551.zip</code></pre>
+The names in the zip are the paths of a clone, so the target lands in <code>targets/my-server/</code> (or <code>targets-local/my-server/</code>) and its output in <code>out/my-server/</code>.</li>
+<li>Then any of these:
+<table>
+<thead><tr><th>To</th><th>Do</th></tr></thead>
+<tbody>
+<tr><td>read the report</td><td>open the file under <code>out/my-server/reports/</code> in a browser</td></tr>
+<tr><td>build the report again</td><td><code>./mcp-examiner report my-server --date 2026-12-10</code></td></tr>
+<tr><td>see the findings as data</td><td><code>./mcp-examiner findings my-server --date 2026-12-10</code></td></tr>
+<tr><td>run the stages again, as of now</td><td><code>./mcp-examiner run my-server</code></td></tr>
+<tr><td>see what the policy allows</td><td><code>./mcp-examiner policy my-server</code></td></tr>
+</tbody>
+</table>
+The date is the one in the zip's name. Reading the report and building it again need no network and no login. Running the stages again reaches the server: a target with a login needs <code>./mcp-examiner auth my-server login</code> first.</li>
+</ol>
+<h3>Before you send one</h3>
+<ul>
+<li>A pack of a target under <code>targets-local/</code> names the target and its endpoints. Send it only to people who may see that target.</li>
+<li>With <code>"store_results": "full"</code> in the policy, the records hold what the tools returned. <code>pack</code> says so when it writes the file.</li>
+<li><code>unzip</code> asks before it replaces a file. A pack of a target that the clone already has replaces that target's policy and skills if you say yes.</li>
+</ul>
 
 <h2>When something looks wrong</h2>
 <table>

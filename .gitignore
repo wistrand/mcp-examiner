@@ -5,3 +5,4 @@ out/
 targets-local/
 # Local tool logs.
 .claude/*.log
+tmp/

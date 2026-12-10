@@ -26,7 +26,8 @@
 <pre><code>out/&lt;id&gt;/
   snapshots/&lt;endpoint&gt;.&lt;time&gt;.json       the listing as captured; never overwritten
   data/&lt;date&gt;/&lt;stage&gt;/...                stage records, one directory per day
-  reports/&lt;endpoint&gt;.&lt;time&gt;.html         one file per build</code></pre>
+  reports/&lt;endpoint&gt;.&lt;time&gt;.html         one file per build
+  packs/&lt;id&gt;.&lt;date&gt;.&lt;time&gt;.zip            from <a href="guide.html#pack">pack</a>: the target and its newest results, for another clone</code></pre>
 <p>Snapshots and reports carry the local time in their names, for example <code>main.2026-12-09T100848.json</code>, so nothing is overwritten and the names sort by time. A report built from another day's data has <code>.data-&lt;date&gt;</code> added.</p>
 <p>Stage data is kept per day because the stages build on each other: negative testing and pagination start from the smoke test's calls of the same day. A report describes one day. To add to an earlier day's analysis, pass <code>--date YYYY-MM-DD</code> to each command.</p>
 <p>Everything under <code>out/</code> is ignored by git. Snapshots are small and never overwritten; keep the directory if you want to follow changes over months.</p>
