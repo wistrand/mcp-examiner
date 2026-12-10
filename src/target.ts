@@ -443,6 +443,16 @@ export class Target {
     return dir;
   }
 
+  /** Where `pack` writes its zip files. */
+  packsDir(): string {
+    return path.join(this.outDir(), "packs");
+  }
+
+  /** True for a target under targets-local/, which git ignores and nothing of which may enter the repository. */
+  get local(): boolean {
+    return !path.relative(TARGETS_LOCAL, this.dir).startsWith("..");
+  }
+
   /** Where reports are written. MCPE_REPORTS names another directory for a build that should not land among the kept ones. */
   reportsDir(): string {
     if (process.env.MCPE_REPORTS) return path.resolve(process.env.MCPE_REPORTS);

@@ -4,6 +4,8 @@
   "description": "Analysis of MCP servers, from static checks to model-assisted evaluation",
   "private": true,
   "license": "Apache-2.0",
+  "homepage": "https://mcp-examiner.org",
+  "repository": { "type": "git", "url": "git+https://github.com/wistrand/mcp-examiner.git" },
   "type": "module",
   "engines": {
     "node": ">=26"

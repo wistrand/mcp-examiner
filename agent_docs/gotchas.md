@@ -100,6 +100,26 @@ Seen in another project that runs both harnesses headless, in 2026-08 and
 - **The harness inherits its user's settings.** A setting that turns on extended
   thinking changed run time several fold in that project. Name the model on the
   command line and record it with `--model`.
+- **A bare tool name in Claude Code's `--allowedTools` allows that tool on every
+  path.** A run started with `--tools Read,Write --allowedTools Read Write` in an
+  empty directory read and wrote files elsewhere on the machine when its prompt
+  asked (tried 2026-12-10, version 2.1.341). A harness that reads a listing or a
+  result reads text the server wrote, so it gets no file tool: `--tools ""`.
+- **Codex has no switch here that takes its shell away.** `-s read-only` stops
+  writes and the network; reads stay. `-o FILE` gives the last message alone,
+  where standard output carries more.
+- **Codex gives an MCP server 10 s to start and a tool call 60 s.** `serve` lists
+  the target's tools before it answers, and `examiner_answer` waits while a
+  rubric is graded, so both limits are raised per server on the command line.
+- **`--setting-sources project` keeps the operator's own instructions and hooks
+  out of a Claude Code run** (tried: a global instruction that shapes every reply
+  no longer applied, sign-in still worked). It is not used: the same switch drops
+  a provider the operator set in their user settings, and the run would then go
+  to another provider than the one they chose. The operator's settings stay part
+  of the run.
+- **A harness that exits before it reads its prompt closes the pipe.** Writing a
+  long prompt to it then raises `EPIPE` on the stream, which ends the process
+  unless the stream has an error handler.
 - **A generated config names the launcher by absolute path.** A bare name depends
   on the harness's `PATH`, and one found there can be another build.
 

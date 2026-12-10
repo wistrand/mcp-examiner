@@ -1,8 +1,8 @@
 # mcp-examiner
 
 A generic examiner of MCP servers. The code under `src/` knows no server. Knowledge
-of a server is data under `targets/<id>/`: `policy.md`, `skills/` and an optional
-`style.md`. A target that must stay out of the repository lives in
+of a server is data under `targets/<id>/`: `policy.md`, `skills/`, a brief
+`README.md` for whoever runs it, and an optional `style.md`. A target that must stay out of the repository lives in
 `targets-local/<id>/` with the same layout; git ignores that directory. All
 output is under `out/`, which git ignores as a whole.
 
@@ -24,10 +24,11 @@ output is under `out/`, which git ignores as a whole.
 | `src/llm.ts`               | OpenAI-compatible chat completions by `fetch`                                 |
 | `src/review.ts`            | model review of the listing, worksheet mode                                   |
 | `src/evals.ts`             | agent loop over gated tools, graders                                          |
-| `src/harness.ts`           | model stages by an agent harness: `permit`, `plan`, `serve` (gated proxy)     |
+| `src/harness.ts`           | model stages by an agent harness: `permit`, `asModel`, `serve` (gated proxy)  |
 | `src/rules.ts`             | `EXPLAIN`: per rule id a title, why it matters, what to change                |
 | `src/style.ts`             | a target's `style.md`: generic checks driven by its rules                     |
 | `src/report.ts`            | `collect` recomputes all findings; `stages`, `steps`; `build` writes the HTML |
+| `src/pack.ts`              | `pack`: a zip of a target and its newest results, named as a clone has them   |
 | `src/schema.ts`            | JSON Schema subset: resolve, synthesize arguments, validate                   |
 | `src/records.ts`           | `Finding`, JSON and JSONL files, shape, redact, scrub                         |
 | `examples/stub-server.ts`  | MCP server with planted defects; target `stub`                                |
@@ -96,6 +97,9 @@ Node 26 runs the `.ts` files directly. There is no build and no runtime dependen
   The same holds for where a target lives: ask `Target.dir`, do not write `targets/<id>`.
 - **Nothing of a local target enters the repository**: no name, URL or tool name
   of a target under `targets-local/` in `src/`, the docs or a committed target.
+- **A harness that reads a listing or a result gets no file or shell tool** where
+  the harness has a switch for that. That text comes from the server under
+  examination. See "Agent harnesses" in [agent_docs/gotchas.md](agent_docs/gotchas.md).
 - **Model judgements stay apart from measurements.** Their findings carry level
   `model-review` or `eval` and a `source` naming the model.
 - **Reports print no result content**: counts, shapes, scrubbed messages.

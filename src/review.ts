@@ -14,6 +14,7 @@
 import path from "node:path";
 import * as lint from "./lint.ts";
 import { Llm, LlmError, estimateTokens } from "./llm.ts";
+import type { Asker } from "./llm.ts";
 import { finding, isObject, now, readJson, writeJson } from "./records.ts";
 import type { Finding, Severity } from "./records.ts";
 import type { Snapshot } from "./snapshot.ts";
@@ -124,7 +125,7 @@ export function estimate(target: Target, snap: Snapshot): Json {
 const overlapRules = (target: Target): string[] => ["tool-overlap", ...style.overlapRules(style.load(target))];
 
 /** Asks the reviewer about each pair the likeness measure names, so that a tool it does not call overlapping has a reason too. */
-async function judgePairs(llm: Llm, snap: Snapshot, log: (l: string) => void, earlier: Json[] = [], overlapRules: string[] = []): Promise<Json[]> {
+async function judgePairs(llm: Asker, snap: Snapshot, log: (l: string) => void, earlier: Json[] = [], overlapRules: string[] = []): Promise<Json[]> {
   const pairs = lint.alike(snap.tools);
   const byName = new Map(snap.tools.map((t) => [t.name, t]));
   const out: Json[] = [];
@@ -137,20 +138,22 @@ async function judgePairs(llm: Llm, snap: Snapshot, log: (l: string) => void, ea
       const p = isObject(row) ? batch.find((x) => (x.a === row.a && x.b === row.b) || (x.a === row.b && x.b === row.a)) : undefined;
       if (p && VERDICTS.includes(row.verdict) && typeof row.reason === "string" && !out.some((o) => o.a === p.a && o.b === p.b)) out.push({ a: p.a, b: p.b, score: p.score, verdict: row.verdict, reason: row.reason });
     }
-    log(`compared ${Math.min(i + PAIR_BATCH, pairs.length)}/${pairs.length} pairs that read alike, ${llm.tokens} tokens`);
+    log(`compared ${Math.min(i + PAIR_BATCH, pairs.length)}/${pairs.length} pairs that read alike${llm.tokens ? `, ${llm.tokens} tokens` : ""}`);
   }
   return out;
 }
 
-export async function run(target: Target, snap: Snapshot, date: string, opts: { model?: string; pairsOnly?: boolean; log?: (l: string) => void } = {}): Promise<string> {
+export async function run(target: Target, snap: Snapshot, date: string, opts: { model?: string; pairsOnly?: boolean; log?: (l: string) => void; asker?: Asker; reviewer?: string } = {}): Promise<string> {
   const log = opts.log ?? console.log;
-  const llm = new Llm(target.policy, "metadata", opts.model);
+  // An agent harness stands in for the model endpoint when the caller brings one; it has passed harness.permit.
+  const llm: Asker = opts.asker ?? new Llm(target.policy, "metadata", opts.model);
+  const reviewer = opts.reviewer ?? `model:${llm.model}`;
   if (opts.pairsOnly) {
     // Adds the pair verdicts to the judgements of the date and leaves the rest as it is.
     const file = path.join(dir(target, snap.endpoint, date), "judgements.json");
     const had = readJson(file);
     if (!isObject(had)) throw new Error(`no judgements for ${date} to add pairs to; run the review first`);
-    writeJson(file, { ...had, pairs: await judgePairs(llm, snap, log, Array.isArray(had.tools) ? had.tools : [], overlapRules(target)), pairs_reviewer: `model:${llm.model}`, pairs_usage: llm.usage });
+    writeJson(file, { ...had, pairs: await judgePairs(llm, snap, log, Array.isArray(had.tools) ? had.tools : [], overlapRules(target)), pairs_reviewer: reviewer, pairs_usage: llm.usage });
     return file;
   }
   const names = snap.tools.map((t) => t.name);
@@ -177,11 +180,11 @@ export async function run(target: Target, snap: Snapshot, date: string, opts: { 
       dropped += (Array.isArray(row.findings) ? row.findings.length : 0) - good.length;
       tools.push({ tool: row.tool, effect: EFFECTS.includes(row.effect) ? row.effect : "unknown", findings: good });
     }
-    log(`reviewed ${Math.min(i + BATCH, snap.tools.length)}/${snap.tools.length} tools, ${llm.tokens} tokens`);
+    log(`reviewed ${Math.min(i + BATCH, snap.tools.length)}/${snap.tools.length} tools${llm.tokens ? `, ${llm.tokens} tokens` : ""}`);
   }
   // Written before the pair pass, so that a failure there does not lose the review.
   const file = path.join(dir(target, snap.endpoint, date), "judgements.json");
-  const doc = { reviewer: `model:${llm.model}`, rules: Object.keys(rubric), reviewed_at: now(), snapshot: snap.captured, usage: llm.usage, dropped_rows: dropped, not_judged: [...known].filter((n) => !tools.some((t) => t.tool === n)), tools };
+  const doc = { reviewer, rules: Object.keys(rubric), reviewed_at: now(), snapshot: snap.captured, usage: llm.usage, dropped_rows: dropped, not_judged: [...known].filter((n) => !tools.some((t) => t.tool === n)), tools };
   writeJson(file, doc);
   try {
     writeJson(file, { ...doc, pairs: await judgePairs(llm, snap, log, tools, overlapRules(target)), usage: llm.usage });

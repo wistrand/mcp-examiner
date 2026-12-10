@@ -48,6 +48,14 @@ export interface Usage {
   cached: number;
 }
 
+/** What a stage asks questions of: a model endpoint (`Llm`), or an agent harness run once per question. */
+export interface Asker {
+  model: string;
+  usage: Usage;
+  readonly tokens: number;
+  json(system: string, user: string): Promise<Json>;
+}
+
 export class Llm {
   model: string;
   base: string;

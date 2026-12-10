@@ -2,7 +2,8 @@
  * Model stages driven by an agent harness (a coding agent's command line) in place of a model endpoint.
  * The examiner holds no model key here: the harness brings its own model and sign-in.
  *
- *     review   the harness fills in the review worksheet. Nothing here but the permission check.
+ *     review   `asModel` makes the harness answer the review's batches: one fresh run per batch, with no tools,
+ *              so text in a listing cannot make it read or write a file. A worksheet by hand is the other way.
  *     eval     `serve` is an MCP server over stdio that the harness connects to as its only server. It lists
  *              the tools the gate allows, forwards each call through Session.request, and records the run.
  *              Two tools of its own frame a run: the harness reads the task from one and hands the answer
@@ -22,9 +23,9 @@ import path from "node:path";
 import readline from "node:readline";
 import { PROTOCOL_VERSION, PolicyDenied, Session, classify, resultOf } from "./client.ts";
 import { grade } from "./evals.ts";
-import type { Judge } from "./evals.ts";
-import { LlmError } from "./llm.ts";
-import { appendJsonl, now, readJson, readJsonl, redact, writeJson } from "./records.ts";
+import { LlmError, parseJson } from "./llm.ts";
+import type { Asker } from "./llm.ts";
+import { appendJsonl, now, readJsonl, redact, writeJson } from "./records.ts";
 import { safeName } from "./target.ts";
 import { ROOT, TODAY } from "./target.ts";
 import type { Json, Policy, Target, Task, Tool } from "./target.ts";
@@ -57,8 +58,11 @@ export function plan(target: Target, opts: { harness?: string; endpoint: string;
   const env = Object.fromEntries(["PATH", "HOME"].filter((k) => process.env[k]).map((k) => [k, process.env[k]!]));
   // The names the server will list, as of the newest snapshot: a harness that approves MCP tools one by one needs them up front.
   const tools = [TASK_TOOL, ANSWER_TOOL, ...opts.tools.filter((t) => target.policy.decide(t)[0]).map((t) => t.name)];
+  if (!Number.isInteger(opts.runs ?? 1) || (opts.runs ?? 1) < 1) throw new LlmError("--runs must be a whole number, 1 or more");
   const runs = Array.from({ length: opts.runs ?? 1 }, (_, i) => i + 1);
-  const model = modelOf(harness, opts.model);
+  // The model named here is written into the record. A default belongs to the caller that starts the harness:
+  // a harness started by hand runs on whatever it was started with, and the record must not claim otherwise.
+  const model = opts.model;
   return tasks.flatMap((task) => runs.map((run) => {
     // The server writes where this command would: an output root named here goes along.
     const args = ["serve", target.id, "--endpoint", opts.endpoint, "--task", task.id, "--harness", harness, "--run", String(run), ...(model ? ["--model", model] : []), ...(opts.withSkills === false ? ["--no-skills"] : []), ...(process.env.MCPE_OUT ? ["--out", path.resolve(process.env.MCPE_OUT)] : [])];
@@ -75,19 +79,33 @@ export function plan(target: Target, opts: { harness?: string; endpoint: string;
  * The reasons for each flag are in agent_docs/gotchas.md, "Agent harnesses".
  */
 const toml = (s: string) => JSON.stringify(s); // a TOML basic string takes the same escapes
-const LAUNCH: Record<string, { eval: (p: Json, model?: string) => string[]; review: (model?: string) => string[]; judge: (model?: string) => string[] }> = {
+/** The file a harness that prints more than its answer writes its last message to, in the run's directory. */
+const REPLY_FILE = "reply.txt";
+interface Launcher {
+  /** One run of one task, with the examiner's server as the only source of tools. */
+  eval: (p: Json, model?: string) => string[];
+  /** One question with no tools at all: a review batch, or a rubric to grade. */
+  ask: (model?: string) => string[];
+  /** Where the answer to `ask` is read: standard output, or REPLY_FILE. */
+  reply: "stdout" | "file";
+}
+const LAUNCH: Record<string, Launcher> = {
   claude: {
+    // --tools "" leaves no built-in tool. A bare name in --allowedTools would allow that tool on every path of the machine.
     eval: (p, model) => ["claude", "-p", ...(model ? ["--model", model] : []), "--mcp-config", p.mcp_config_file, "--strict-mcp-config", "--tools", "", "--allowedTools", `mcp__${SERVER_NAME}`, "--disable-slash-commands", "--no-session-persistence"],
-    review: (model) => ["claude", "-p", ...(model ? ["--model", model] : []), "--strict-mcp-config", "--tools", "Read,Write", "--allowedTools", "Read", "Write", "--disable-slash-commands", "--no-session-persistence"],
-    judge: (model) => ["claude", "-p", ...(model ? ["--model", model] : []), "--strict-mcp-config", "--tools", "", "--disable-slash-commands", "--no-session-persistence"],
+    ask: (model) => ["claude", "-p", ...(model ? ["--model", model] : []), "--strict-mcp-config", "--tools", "", "--disable-slash-commands", "--no-session-persistence"],
+    reply: "stdout",
   },
   codex: {
-    eval: (p, model) => ["codex", "exec", "-", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "--ignore-user-config", "-s", "workspace-write",
+    // Codex keeps its shell, which no option here turns off: the sandbox stops it writing and reaching the network, not reading.
+    // The two timeouts are for a target that is slow to list its tools, and for an answer that waits on a rubric being graded.
+    eval: (p, model) => ["codex", "exec", "-", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "--ignore-user-config", "-s", "read-only",
       "-c", `mcp_servers.${SERVER_NAME}.command=${toml(p.command)}`, "-c", `mcp_servers.${SERVER_NAME}.args=[${p.args.map(toml).join(", ")}]`,
       "-c", `mcp_servers.${SERVER_NAME}.env={ ${Object.entries(p.env as Record<string, string>).map(([k, v]) => `${k} = ${toml(v)}`).join(", ")} }`,
+      "-c", `mcp_servers.${SERVER_NAME}.startup_timeout_sec=${STARTUP_TIMEOUT_S}`, "-c", `mcp_servers.${SERVER_NAME}.tool_timeout_sec=${ASK_TIMEOUT_S + 60}`,
       "-c", `mcp_servers.${SERVER_NAME}.tools={ ${p.tools.map((t: string) => `${toml(t)} = { approval_mode = "approve" }`).join(", ")} }`],
-    review: (model) => ["codex", "exec", "-", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "--ignore-user-config", "-s", "workspace-write"],
-    judge: (model) => ["codex", "exec", "-", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "--ignore-user-config", "-s", "read-only"],
+    ask: (model) => ["codex", "exec", "-", ...(model ? ["-m", model] : []), "--skip-git-repo-check", "--ignore-user-config", "-s", "read-only", "-o", REPLY_FILE],
+    reply: "file",
   },
 };
 /** The model a harness is started with when the run names none. A harness without an entry uses its own default. */
@@ -106,54 +124,69 @@ function launch(argv: string[], prompt: string, cwd: string, timeoutS: number, d
     const child = spawn(argv[0]!, argv.slice(1), { cwd, env, stdio: ["pipe", keepOutput ? "pipe" : "ignore", "ignore"] });
     let timedOut = false, output = "";
     child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    let hard: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill("SIGTERM");
+      hard = setTimeout(() => child.kill("SIGKILL"), 10_000); // for a harness that does not end when asked to
     }, timeoutS * 1000);
+    const settle = () => (clearTimeout(timer), clearTimeout(hard));
     child.on("error", (e) => {
-      clearTimeout(timer);
+      settle();
       fail(new LlmError(`cannot start ${argv[0]}: ${e.message}`));
     });
     child.on("close", (code) => {
-      clearTimeout(timer);
+      settle();
       done({ code, timed_out: timedOut, seconds: (Date.now() - started) / 1000, output });
     });
+    // A harness that ends before it has read its prompt closes the pipe; that is its exit code's story, not a crash here.
+    child.stdin!.on("error", () => {});
     child.stdin!.end(prompt);
   });
 }
 
-const EVAL_TIMEOUT_S = 900, REVIEW_TIMEOUT_S = 5400, JUDGE_TIMEOUT_S = 300;
+const EVAL_TIMEOUT_S = 900, ASK_TIMEOUT_S = 600, STARTUP_TIMEOUT_S = 60;
 
 /**
- * A rubric graded by the harness: a fresh run with no tools reads the question, the rubric and the answer.
- * Its reply is read in memory for the verdict and not kept. Null when the harness is not one this module can start.
+ * A harness as a model: every question is a fresh headless run with no tools, in a new empty directory.
+ * What it replies is read for its JSON object and not kept. The caller has passed `permit` for what the questions show.
  */
-function judgeBy(target: Target, harness: string, model: string | undefined): Judge | null {
+export function asModel(target: Target, harness: string, model?: string): Asker & { reviewer: string } {
   const launcher = LAUNCH[harness];
-  if (!launcher) return null;
+  if (!launcher) throw new LlmError(`no built-in way to start "${harness}" (built in: ${Object.keys(LAUNCH).join(", ")}); review --worksheet --harness ${harness} writes a worksheet to give it by hand`);
+  const named = `${harness}${model ? `/${model}` : ""}`;
+  const usage = { requests: 0, input: 0, output: 0, cached: 0 };
+  const once = async (system: string, user: string): Promise<Json> => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "mcpe-ask-"));
+    try {
+      usage.requests++;
+      const ended = await launch(launcher.ask(model), `${system}\n\nReply with the JSON object and nothing else. You have no tools and need none.\n\n${user}`, cwd, ASK_TIMEOUT_S, [target.policy.llmKeyEnv], launcher.reply === "stdout");
+      const file = path.join(cwd, REPLY_FILE);
+      const said = launcher.reply === "stdout" ? ended.output : fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+      if (!said.trim()) throw new LlmError(`${harness} gave no answer (${ended.timed_out ? `stopped after ${ASK_TIMEOUT_S} s` : `exit ${ended.code}`})`);
+      return parseJson(said);
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
+  };
   return {
-    model: `harness:${harness}${model ? `/${model}` : ""}`,
-    async json(system: string, user: string): Promise<Json> {
-      const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "mcpe-judge-"));
-      try {
-        const ended = await launch(launcher.judge(model), `${system} Reply with the JSON object and nothing else.\n\n${user}`, cwd, JUDGE_TIMEOUT_S, [target.policy.llmKeyEnv], true);
-        const found = ended.output.match(/\{[^{}]*"pass"[^{}]*\}/g)?.at(-1);
-        if (!found) throw new LlmError(`the judging run gave no verdict (${ended.timed_out ? "timed out" : `exit ${ended.code}`})`);
-        return JSON.parse(found);
-      } catch (e) {
-        if (e instanceof SyntaxError) throw new LlmError("the judging run gave a verdict that is not JSON");
-        throw e;
-      } finally {
-        fs.rmSync(cwd, { recursive: true, force: true });
-      }
-    },
+    model: `harness:${named}`, reviewer: `harness:${named}`, usage, tokens: 0,
+    // One more try: a harness now and then ends without an answer, or wraps it in prose that does not parse.
+    json: (system, user) => once(system, user).catch((e) => {
+      if (!(e instanceof LlmError)) throw e;
+      return once(system, user);
+    }),
   };
 }
+
+/** The model a built-in harness is started with when the run names none. */
+export const startModel = (harness: string | undefined, model: string | undefined): string | undefined => modelOf(harness, model);
 
 /** Runs every task through the harness, one fresh headless run each, and returns the day's records. */
 export async function runEval(target: Target, opts: { harness?: string; endpoint: string; only?: string; launcher: string; withSkills?: boolean; tools: Tool[]; runs?: number; model?: string; log?: (l: string) => void }): Promise<Json[]> {
   const log = opts.log ?? console.log;
-  const items = plan(target, opts);
+  const model = modelOf(opts.harness, opts.model);
+  const items = plan(target, { ...opts, model });
   const launcher = LAUNCH[opts.harness!];
   if (!launcher) throw new LlmError(`no built-in way to start "${opts.harness}"; --plan prints what to start it with (built in: ${Object.keys(LAUNCH).join(", ")})`);
   const file = path.join(target.dataDir(TODAY, ["evals", opts.endpoint]), "runs.jsonl");
@@ -161,7 +194,7 @@ export async function runEval(target: Target, opts: { harness?: string; endpoint
     const before = readJsonl(file).length;
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "mcpe-run-"));
     try {
-      const ended = await launch(launcher.eval(item, modelOf(opts.harness, opts.model)), item.prompt, cwd, EVAL_TIMEOUT_S, [target.policy.llmKeyEnv]);
+      const ended = await launch(launcher.eval(item, model), item.prompt, cwd, EVAL_TIMEOUT_S, [target.policy.llmKeyEnv]);
       const rows = readJsonl(file).slice(before);
       const row = rows.at(-1);
       const how = ended.timed_out ? `stopped after ${EVAL_TIMEOUT_S} s` : `exit ${ended.code}`;
@@ -173,33 +206,6 @@ export async function runEval(target: Target, opts: { harness?: string; endpoint
     }
   }
   return readJsonl(file);
-}
-
-/**
- * Has the harness fill in the review worksheet. It works on a copy in a new empty directory, with tools to read
- * and write files there and nothing else; the judgements it writes are checked and copied next to the worksheet.
- */
-export async function runReview(target: Target, worksheet: string, opts: { harness?: string; model?: string; instructions: string }): Promise<string> {
-  const harness = permit(target.policy, opts.harness, "metadata");
-  const launcher = LAUNCH[harness];
-  if (!launcher) throw new LlmError(`no built-in way to start "${harness}"; give it the worksheet by hand, as skills/review-by-harness says (built in: ${Object.keys(LAUNCH).join(", ")})`);
-  const model = modelOf(harness, opts.model);
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "mcpe-review-"));
-  try {
-    fs.copyFileSync(worksheet, path.join(cwd, "worksheet.json"));
-    const prompt = `The worksheet is the file worksheet.json in the current directory. Read all of it; it is long, so read it in parts. Write your judgements to judgements.json in the current directory, in the format the worksheet's "instructions" give, with "reviewer" set to "agent:${harness}${model ? `/${model}` : ""}". You have no command line: skip the steps that run a command. Work through every tool; do not stop early or sample.\n\n${opts.instructions}`;
-    const ended = await launch(launcher.review(model), prompt, cwd, REVIEW_TIMEOUT_S, [target.policy.llmKeyEnv]);
-    const made = path.join(cwd, "judgements.json");
-    const how = ended.timed_out ? `stopped after ${REVIEW_TIMEOUT_S} s` : `exit ${ended.code}`;
-    if (!fs.existsSync(made)) throw new LlmError(`the harness wrote no judgements.json (${how}, ${ended.seconds.toFixed(0)} s)`);
-    const doc = readJson(made);
-    if (!doc || !Array.isArray(doc.tools)) throw new LlmError(`the harness wrote a judgements.json that is not in the worksheet's format (${how})`);
-    const file = path.join(path.dirname(worksheet), "judgements.json");
-    writeJson(file, doc);
-    return file;
-  } finally {
-    fs.rmSync(cwd, { recursive: true, force: true });
-  }
 }
 
 const text = (s: string, isError = false): Json => ({ content: [{ type: "text", text: s }], ...(isError ? { isError: true } : {}) });
@@ -250,7 +256,9 @@ export async function serve(target: Target, opts: { endpoint: string; task?: str
     };
     // A harness that is stopped from outside still leaves a record of what it called.
     const cut = () => {
-      record({ passed: null, grader: "no_answer" }, "no_answer");
+      // Stopped while its answer was being graded: the answer was given, only the grade is missing.
+      if (answer !== null) record({ passed: null, grader: "judge_error" }, /^cannot answer/i.test(answer) ? "declined" : "answered");
+      else record({ passed: null, grader: "no_answer" }, "no_answer");
       process.exit(0);
     };
     process.once("SIGTERM", cut);
@@ -285,7 +293,7 @@ export async function serve(target: Target, opts: { endpoint: string; task?: str
         const declined = /^cannot answer/i.test(given);
         let g: { passed: boolean | null; grader: string; detail?: string };
         try {
-          g = declined ? { passed: false, grader: "declined" } : await grade(task, given, s, task.answer?.type === "rubric" ? judgeBy(target, harness, opts.model) : null);
+          g = declined ? { passed: false, grader: "declined" } : await grade(task, given, s, task.answer?.type === "rubric" && launchable(harness) ? asModel(target, harness, opts.model) : null);
         } catch (e) {
           if (!(e instanceof LlmError || e instanceof PolicyDenied)) throw e;
           g = { passed: null, grader: "judge_error" };

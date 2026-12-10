@@ -5,6 +5,8 @@ the tool listing, checks the protocol, calls the tools that are safe to call, re
 those calls with one mistake at a time, and writes one HTML report that says what was
 found, why it matters and what to do next.
 
+Web site: [mcp-examiner.org](https://mcp-examiner.org), served from `docs/`.
+
 The examiner knows nothing about any particular server. Everything specific to a
 server lives in a target directory: a policy that says what may be done to it, and
 skills that hold what has been learned about it.
@@ -51,7 +53,7 @@ note     capability-served-not-declared             1
 [  8/9]        - not_called      delete_note  calls.deny matches (delete_*)
 ...
 == report
-23 findings: 2 errors, 7 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.<date>T<time>.html
+grade F (25 of 100: 6 of 8 tools with an error or warning); 23 findings: 2 errors, 7 warnings, 14 notes; 24 style violations: 14 MUST, 10 SHOULD, 0 MAY; 3 on rules marked questionable (?) -> out/stub/reports/main.<date>T<time>.html
 
 What to do next (the report says why):
   1. Read the 2 errors first
@@ -68,6 +70,13 @@ What to do next (the report says why):
 | pagination  | for tools with a page size: asks for a small, a larger and an oversize page                    |
 | style       | checks the listing and the results against the target's own `style.md`, if it has one          |
 | report      | recomputes all findings from the stored records and writes the HTML page                       |
+
+`./mcp-examiner pack stub` puts the target, its newest records and snapshots and
+its newest report into one zip under `out/stub/packs/`. Unpacked at the root of a
+clone of this repository, the files land where the examiner looks for them: the
+report opens, `report` builds it again, and the stages run again. Login state is
+never packed. A pack of a target under `targets-local/` names that target, so it
+goes only to people who may see it.
 
 Open the report file the last line names. The stub's policy and skills in `targets/stub/`
 are a worked example of everything described below.
@@ -91,14 +100,19 @@ every mechanical stage runs. The first command downloads the package from npm:
 
 ## Reading the report
 
-The page has up to eight parts, in this order. Under the title, one line says
-which model judgements the report holds: for the review and the eval, the harness
-and its model, or the model reached through an endpoint, and who graded the
-rubric tasks. It says so too when no model was involved.
+The page has up to eight parts, in this order. Under the title, one line names
+the model behind the judgements, with the harness when one drove it, or says none.
+The detail is in the stage table.
+
+The grade's score is 100 less the share of listed tools with an error or warning
+in any measured area (protocol, listing, behaviour). A tool counts once; notes and
+style violations take nothing. A measured error holds the grade at B. Each area
+has the same score for its own findings. What a model judged is scored beside the
+grade and is never part of it. `grade` in `src/report.ts` owns the numbers.
 
 | Part                  | What it answers                                                                                  |
 |-----------------------|--------------------------------------------------------------------------------------------------|
-| Summary               | Counts of findings and affected tools, and which stages ran. Each card links to its part.        |
+| Summary               | A grade from A to F, counts of findings and affected tools, and which stages ran.                |
 | What to do next       | Numbered steps with the commands to run, worked out from this report's data.                     |
 | Findings              | One row per rule. Open a row for why it matters, what to change and every tool it was seen on.   |
 | Tool overlap          | Tools that could answer the same request: a count from the words beside a reviewer's judgement.  |
@@ -381,7 +395,8 @@ Both commands start the harness themselves, headless, in a new empty directory.
 `--model` names the harness's model; for `claude` it is `sonnet` when not given.
 `claude` and `codex` are built in.
 
-- For `review` the harness fills in the worksheet and the judgements are taken back.
+- For `review` the harness answers the same batches a model endpoint would, one
+  fresh run per batch with no tools at all, and the answers pass the same checks.
 - For `eval` each task gets a fresh run whose only tools come from an MCP server of
   the examiner (`./mcp-examiner serve`). It lists the tools the policy allows, sends
   each call through the gate and records the run; the harness reads its task from
@@ -393,6 +408,12 @@ Both commands start the harness themselves, headless, in a new empty directory.
 A run through a harness is shaped by the harness: its system prompt, its own way of
 finding tools. The record names the harness. Token counts are not known. A task
 graded by a rubric is judged by a second, fresh run of the same harness with no tools.
+
+A listing and a tool result are text from the server under examination, and a
+harness reads them. Claude Code is started with no built-in tool, so such text
+cannot make it read or write a file. Codex keeps its shell: its sandbox stops
+writes and the network, not reads. Weigh that before giving Codex a server you
+do not trust.
 
 ## What each command sends
 
@@ -426,12 +447,14 @@ Run `./mcp-examiner` with no arguments for every command and option.
 
 | Path                                        | Holds                                                                         |
 |---------------------------------------------|-------------------------------------------------------------------------------|
+| `targets/<id>/README.md`                    | what the target is and how to run it, in brief                                |
 | `targets/<id>/policy.md`                    | what may be done to the server, and why                                       |
 | `targets/<id>/style.md`                     | optional: the owner's style rules, checked by `style` and shown in the report |
 | `targets/<id>/skills/<name>/`               | knowledge about the server, fixtures, eval tasks                              |
 | `out/<id>/snapshots/<endpoint>.<time>.json` | the listing as captured; never overwritten                                    |
 | `out/<id>/data/<date>/<stage>/`             | stage records                                                                 |
 | `out/<id>/reports/<endpoint>.<time>.html`   | a report per build                                                            |
+| `out/<id>/packs/<id>.<date>.<time>.zip`     | a pack per `pack`: the target and its newest results, for another clone       |
 | `~/.config/mcp-examiner/`                   | OAuth tokens, outside the repository                                          |
 
 Everything the examiner writes about a target is under `out/<id>/`. Snapshots and

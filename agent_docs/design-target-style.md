@@ -21,6 +21,7 @@ seen from outside, so a report could never say whether they hold.
 {
   "schema": 1,
   "name": "shown in reports",
+  "source": "https://example.com/the-guide-this-was-written-from",
   "tool_name_strip": "^[a-z0-9-]+__",
   "rules": [
     { "id": "name-length", "level": "must", "check": "tool-name-max", "max": 64,
@@ -50,6 +51,8 @@ seen from outside, so a report could never say whether they hold.
   rejects an unknown check or key.
 - `tool_name_strip` removes a gateway's namespace before the name rules look at
   a name. The length rule counts the whole name.
+- `source` is optional: the http or https address of the document the guide was
+  written from. The report links to it from the style guide part.
 
 ## How a rule is checked
 

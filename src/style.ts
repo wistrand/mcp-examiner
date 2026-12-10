@@ -44,6 +44,8 @@ export interface Rule {
 export interface Style {
   file: string;
   name: string;
+  /** The document the guide was written from, as an http(s) address; null when the guide names none. */
+  source: string | null;
   /** A pattern removed from the front of a tool name before a name rule looks at it, for a gateway's namespace. */
   strip: RegExp | null;
   rules: Rule[];
@@ -93,9 +95,10 @@ export function load(target: Target): Style | null {
     if (e instanceof TargetError) throw e;
     return bad(`the front matter is not JSON: ${(e as Error).message}`);
   }
-  const extra = Object.keys(doc).filter((k) => !["schema", "name", "tool_name_strip", "rules"].includes(k));
+  const extra = Object.keys(doc).filter((k) => !["schema", "name", "source", "tool_name_strip", "rules"].includes(k));
   if (extra.length) bad(`unknown key(s): ${extra.join(", ")}`);
   if (doc.schema !== 1) bad("schema must be 1");
+  if (doc.source !== undefined && !(typeof doc.source === "string" && /^https?:\/\/\S+$/.test(doc.source))) bad("source must be an http or https address");
   if (!Array.isArray(doc.rules)) bad("rules must be a list");
   const regex = (text: Json, where: string, flags = ""): RegExp => {
     try {
@@ -134,7 +137,7 @@ export function load(target: Target): Style | null {
     if (r.signal !== undefined && r.signal !== "overlap") bad(`${at}: signal can only be "overlap"`);
     if (r.questionable !== undefined && (typeof r.questionable !== "string" || !r.questionable.trim())) bad(`${at}: questionable is a sentence on why the rule or its level is in doubt`);
   }
-  return { file, name: String(doc.name ?? `${target.id} style guide`), strip: doc.tool_name_strip ? regex(doc.tool_name_strip, "tool_name_strip") : null, rules: doc.rules };
+  return { file, name: String(doc.name ?? `${target.id} style guide`), source: doc.source ?? null, strip: doc.tool_name_strip ? regex(doc.tool_name_strip, "tool_name_strip") : null, rules: doc.rules };
 }
 
 /** The finding rule ids of the rules marked `"signal": "overlap"`: their violations say that two tools overlap. */

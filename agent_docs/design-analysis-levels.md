@@ -110,7 +110,11 @@ modes on separate dates or endpoints: `summary` pools the runs of one file.
 ### Through an agent harness
 
 `src/harness.ts` lets a coding agent's command line do the model's part, so that
-no model key is needed. For the review the harness fills in the worksheet. For
+no model key is needed. For the review, `asModel` gives the harness the face of
+a model endpoint: `review.run` asks it the same batches, each a fresh run with
+no tools, and applies the same checks to what comes back. A first form had the
+harness fill in the worksheet with file tools; that let text in a listing reach
+any file of the machine, and nothing checked which tools it had judged. For
 the eval, `serve` is an MCP server over stdio that the harness gets as its only
 server: it lists the tools the gate allows, forwards each call through
 `Session.request`, and records the run in the same file and with the same keys
@@ -123,7 +127,7 @@ for every task, and the answer does not have to be fished out of the harness's
 output. A harness that stops without answering leaves a record with the outcome
 `no_answer` and the calls it made.
 
-A rubric is graded by the harness too: `judgeBy` starts a fresh run with no
+A rubric is graded by the harness too: `asModel` again, a fresh run with no
 tools that reads the question, the rubric and the answer, as the judge model
 does on the other path. It does not see the tool results, so a rubric about
 faithfulness to them cannot be judged well by either.
@@ -143,8 +147,7 @@ a new empty directory, and the prompt goes in on standard input. What a harness
 prints is not kept, because it is result content. After each eval run the
 record file is checked, since a harness can exit 0 without having reached the
 server. The Agent Skills under `skills/` describe the same by hand, for a
-harness that is not built in or a run someone wants to drive themselves; the
-review skill's text is also what the built-in review run is given.
+harness that is not built in or a run someone wants to drive themselves.
 
 `--no-skills` runs without the target's skills in the system prompt. Running both
 ways measures what the skills are worth, which is also a measure of what the
@@ -155,6 +158,17 @@ listing fails to say.
 `report.build` in `src/report.ts` writes one self-contained page. The choices
 behind it:
 
+- The grade (`grade` in `src/report.ts`) counts the tools with a measured error
+  or warning over all measured areas. Two earlier forms were too kind: the mean
+  of the areas let a clean protocol area lift the stub to a B, and the weakest
+  area with a warning at half weight gave a B to a server where a third of the
+  tools had a problem, because each area flags other tools. It is
+  built from measurements only, so two reviewers cannot give one server two
+  grades; the review and the eval get a letter beside it. Tools are the unit,
+  not findings, so one rule firing on every tool of a large server does not
+  count a hundred times, and the share keeps servers of different size comparable.
+- The command shown for the review and the eval is read back from their records
+  (`madeWith`), so it names the harness and model that made them.
 - A reader who is new to the tool starts at the top, so the page opens with what
   ran and what to do next, and the detail follows.
 - Findings are grouped by level, then by severity and rule, one row per rule. A

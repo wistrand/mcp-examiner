@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a><a href="https://github.com/wistrand/mcp-examiner">GitHub</a></nav></div></header>
 <main>
 <h1>Analyze any MCP server: listing, protocol, tools</h1>
 <p class="lead">mcp-examiner reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
@@ -15,7 +15,7 @@
 <pre><code>./mcp-examiner run stub</code></pre>
 <p>That command analyses a small server bundled with the repository. It runs locally, takes a few seconds and needs no account.</p>
 
-<figure><img src="img/report-summary.png" alt="The top of a report: tiles with counts of errors, warnings and notes with their share of all findings, rings for affected tools and answered calls, a mark per stage, a count of style violations, and a table of the stages that ran." width="1200" height="1160">
+<figure><img src="img/report-summary.png" alt="The top of a report: the model behind its judgements, a grade from A to F with the score of each area, tiles with counts of errors, warnings and notes with their share of all findings, rings for affected tools and answered calls, a mark per stage, a count of style violations, and a table of the stages that ran." width="1200" height="1400">
 <figcaption>The top of a report. Every stage is listed with what it did on that day. A stage that did not run is shown as such; it is not a pass.</figcaption></figure>
 
 <h2>What it looks at</h2>
@@ -48,6 +48,6 @@
 </ul>
 <p class=next>Next: <a href="guide.html">Guide</a></p>
 </main>
-<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0.</p></footer>
+<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
 </body>
 </html>

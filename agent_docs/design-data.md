@@ -16,6 +16,7 @@ out/<target>/data/<date>/evals/<endpoint>/harness/<task>.mcp.json   what to star
 out/<target>/data/<date>/explore/<endpoint>/<time>.<tool>.json     from ./mcp-examiner call
 out/<target>/data/<date>/findings.<endpoint>.json              copy written by the report: findings, then style violations
 out/<target>/reports/<endpoint>.<stamp>[.data-<date>].html
+out/<target>/packs/<target>.<date>.<stamp>.zip                 from pack: the target and its newest results, named as a clone has them
 ```
 
 A stamp is the local time as `YYYY-MM-DDTHHMMSS` (`stamp` in `src/target.ts`).

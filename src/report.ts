@@ -58,6 +58,9 @@ export interface Collected {
   findings: Finding[];
 }
 
+/** Where the examiner lives, for a report to link back to: `homepage` in package.json. */
+const HOME: string = String(readJson(path.join(ROOT, "package.json"))?.homepage ?? "https://mcp-examiner.org");
+
 // The explanations of the style rules of the target collected last; a style rule explains itself in style.md.
 let STYLE_EXPLAIN: Record<string, Explanation> = {};
 // The rules of that guide which the guide itself marks as questionable, with the reason.
@@ -145,27 +148,118 @@ export interface Stage {
 }
 
 /** Every stage in pipeline order, run or not. */
-/** Who gave a judgement, in words: "agent:claude/sonnet" and "harness:claude/sonnet" name a harness and its model, anything else a model reached through an endpoint. */
+/** One area of the grade: a level of analysis, scored 0 to 100. `counted` is false for a model's judgement, which is shown beside the grade and never in it. */
+export interface Area { id: string; name: string; score: number | null; letter: string | null; basis: string; counted: boolean }
+export interface Grade { letter: string | null; score: number | null; held: boolean; errors: number; basis: string; areas: Area[] }
+
+/** The lowest score of each letter. */
+export const GRADES: [number, string][] = [[90, "A"], [80, "B"], [70, "C"], [60, "D"], [0, "F"]];
+export const letterOf = (score: number): string => GRADES.find(([min]) => score >= min)![1];
+/** A tool with an error or a warning counts as one tool with a problem, however many it has. A finding on no tool takes these points off flat. Notes take nothing. */
+const FLAT: Record<string, number> = { error: 25, warning: 10 };
+/** With a measured error the grade is no better than this. */
+const HELD_AT = "B";
+
+function scoreOf(fs: Finding[], tools: number): { score: number; basis: string } {
+  const flagged = new Set<string>();
+  let flat = 0, loose = 0;
+  for (const f of fs) {
+    if (!(f.severity in FLAT)) continue;
+    if (f.tool) flagged.add(f.tool);
+    else (flat += FLAT[f.severity]!), loose++;
+  }
+  const share = tools > 0 ? Math.min(1, flagged.size / tools) : 0;
+  return { score: Math.max(0, Math.round(100 - 100 * share - flat)), basis: `${flagged.size} of ${plural(tools, "tool")} with an error or warning${loose ? `, ${loose} on the server` : ""}` };
+}
+
+/**
+ * One letter for the endpoint, from what was measured: 100 less the share of listed tools with an error or warning
+ * in any measured area. Not the mean or the weakest of the areas: each area flags other tools, so every area can look
+ * fair while a third of the tools has a problem. Style violations and notes take nothing. A model's judgement is
+ * scored beside it.
+ */
+export function grade(c: Collected): Grade {
+  const at = (level: Level) => c.findings.filter((f) => f.level === level);
+  const area = (id: string, name: string, counted: boolean, ran: boolean, make: () => { score: number | null; basis: string }): Area => {
+    const m = ran ? make() : { score: null, basis: "not run" };
+    return { id, name, counted, score: m.score, letter: m.score === null ? null : letterOf(m.score), basis: m.basis };
+  };
+  const listed = c.snap?.tools.length ?? 0;
+  const touched = new Set([...c.smoke.filter((r) => r.status !== "not_called"), ...c.negative, ...c.pagination].map((r) => r.tool).filter(Boolean)).size;
+  const graded = c.evals.filter((r) => typeof r.passed === "boolean");
+  const areas = [
+    area("conformance", "Protocol", true, Boolean(c.conformance), () => scoreOf(at("conformance"), listed)),
+    area("static", "Listing", true, Boolean(c.snap), () => scoreOf(at("static"), listed)),
+    area("dynamic", "Behaviour", true, touched > 0, () => scoreOf(at("dynamic"), touched)),
+    area("model-review", "Listing, as judged", false, Boolean(c.judgements), () => scoreOf(at("model-review"), c.judgements?.tools?.length ?? 0)),
+    area("eval", "Tasks solved", false, c.evals.length > 0, () => graded.length
+      ? { score: Math.round((100 * graded.filter((r) => r.passed).length) / graded.length), basis: `${graded.filter((r) => r.passed).length} of ${plural(graded.length, "graded run")} passed` }
+      : { score: null, basis: "no run was graded" }),
+  ];
+  const counted = areas.filter((a) => a.counted && a.score !== null);
+  if (!counted.length) return { letter: null, score: null, held: false, errors: 0, basis: "", areas };
+  const { score, basis } = scoreOf(c.findings.filter((f) => counted.some((a) => a.id === f.level)), listed);
+  const errors = c.findings.filter((f) => f.severity === "error" && counted.some((a) => a.id === f.level)).length;
+  const free = letterOf(score), held = errors > 0 && free < HELD_AT;
+  return { letter: held ? HELD_AT : free, score, held, errors, basis, areas };
+}
+
+/** "grade D (64 of 100: 43 of 119 tools with an error or warning)", or why there is none. */
+export function gradeText(g: Grade): string {
+  if (!g.letter) return "no grade: nothing was measured";
+  return `grade ${g.letter} (${g.score} of 100: ${g.basis}${g.held ? `; held at ${HELD_AT} by ${plural(g.errors, "error")}` : ""})`;
+}
+
+/**
+ * The options that made the review or the eval of this date, read from its records: the harness and model, or the
+ * model reached through an endpoint. Empty for another stage, and when the records do not say.
+ */
+export function madeWith(c: Collected, id: string, harnesses: string[]): string {
+  const of = (source: string): string => {
+    const m = /^(agent|harness|model):([^/]+)(?:\/(.+))?$/.exec(source);
+    if (!m) return source && !source.includes(":") ? ` --model ${source}` : "";
+    if (m[1] === "model") return ` --model ${source.slice(6)}`;
+    // A worksheet filled in by hand says "agent:<who>"; with a model after a slash it is the older form of a harness review.
+    if (m[1] === "agent" && !(m[3] && harnesses.includes(m[2]!))) return " --worksheet";
+    return harnesses.includes(m[2]!) ? ` --harness ${m[2]}${m[3] ? ` --model ${m[3]}` : ""}` : "";
+  };
+  if (id === "review" && c.judgements) return of(String(c.judgements.reviewer ?? ""));
+  if (id === "eval" && c.evals.length) {
+    const runs = Math.max(...c.evals.map((r) => Number(r.run) || 1));
+    return `${of(String(c.evals.at(-1)!.model))}${runs > 1 ? ` --runs ${runs}` : ""}`;
+  }
+  return "";
+}
+
+/** Who gave a judgement, in words: "harness:claude/sonnet" names a harness and its model, "agent:<who>" whoever filled in a worksheet, anything else a model reached through an endpoint. */
 export function who(source: string): string {
   const m = /^(agent|harness|model):(.+)$/.exec(source);
   if (!m) return `model ${source}, through a model endpoint`;
   if (m[1] === "model") return `model ${m[2]}, through a model endpoint`;
   const at = m[2]!.indexOf("/");
   if (at > 0) return `harness ${m[2]!.slice(0, at)}, model ${m[2]!.slice(at + 1)}`;
-  return m[1] === "harness" ? `harness ${m[2]}, on its own default model` : `agent ${m[2]}`;
+  return m[1] === "harness" ? `harness ${m[2]}, on its own default model` : `${m[2]}, by worksheet`;
 }
 
-/** The models behind this report's judgements, one line per stage that used one. Empty when none did. */
+/** The models behind this report's judgements, short: one name when every stage used the same, else one item per stage. Empty when none did. */
 export function judges(c: Collected): string[] {
   const out: string[] = [];
-  if (c.judgements) out.push(`Review: ${who(String(c.judgements.reviewer ?? "reviewer:unknown"))}`);
+  const short = (source: string) => {
+    const m = /^(agent|harness|model):(.+)$/.exec(source);
+    if (!m) return source;
+    // "harness:" is written by a stage the examiner ran through a harness; "agent:<who>" by whoever filled in a worksheet.
+    // "agent:<harness>/<model>" is the form such a review had before 2026-12-10.
+    return m[1] === "model" ? m[2]! : m[1] === "harness" || m[2]!.includes("/") ? `${m[2]} (harness)` : `${m[2]} (worksheet)`;
+  };
+  if (c.judgements) out.push(`review ${short(String(c.judgements.reviewer ?? "unknown"))}`);
   if (c.evals.length) {
-    const solvers = [...new Set(c.evals.map((r) => String(r.model)))].map(who);
-    const clients = [...new Set(c.evals.map((r) => r.harness_client).filter(Boolean).map((x: Json) => `${x.name} ${x.version}`))];
-    const graders = [...new Set(c.evals.map((r) => /^rubric \(model:(.+)\)$/.exec(String(r.grader))?.[1]).filter(Boolean) as string[])].map(who);
-    out.push(`Eval: ${solvers.join("; ")}${clients.length ? ` (${clients.join(", ")})` : ""}${graders.length ? `. Rubrics graded by ${graders.join("; ")}` : ""}`);
+    const graders = [...new Set(c.evals.map((r) => /^rubric \(model:(.+)\)$/.exec(String(r.grader))?.[1]).filter(Boolean) as string[])];
+    out.push(`eval ${[...new Set(c.evals.map((r) => String(r.model)))].map(short).join(", ")}`);
+    if (graders.length) out.push(`rubrics ${graders.map(short).join(", ")}`);
   }
-  return out;
+  // One name when every stage used the same.
+  const names = new Set(out.map((x) => x.slice(x.indexOf(" ") + 1)));
+  return names.size === 1 ? [[...names][0]!] : out;
 }
 
 export function stages(c: Collected): Stage[] {
@@ -309,17 +403,17 @@ export function steps(target: Target, c: Collected): Step[] {
       text: `\`${rel(path.join(target.dataDir(c.date, ["review", c.endpoint], false), "worksheet.json"))}\` holds the listing and the rubric. Write \`judgements.json\` next to it, yourself or with a coding agent, then build the report again.`, commands: [rebuild] });
   } else if (!c.judgements) {
     out.push({ group: "Complete the analysis", title: "Have the listing read against the rubric (review)",
-      text: `Eight questions per tool that rules cannot answer: is the purpose clear, do tools overlap, are side effects stated. Nothing is sent to the server. With \`--worksheet\` nothing is sent to a model either: a person or a coding agent fills in the file. Sending the listing to a model ${p.llmMode === "off" ? "needs \`llm.mode\` \`metadata\` in the policy (it is \`off\`)" : `is allowed by the policy (\`llm.mode\` is \`${p.llmMode}\`)`}; \`--estimate\` shows the size first.`,
-      commands: [cmd("review", " --worksheet"), cmd("review", " --estimate")] });
+      text: `Eight questions per tool that rules cannot answer: is the purpose clear, do tools overlap, are side effects stated. Nothing is sent to the server. With \`--worksheet\` nothing is sent to a model either: a person or a coding agent fills in the file. Sending the listing to a model ${p.llmMode === "off" ? "needs \`llm.mode\` \`metadata\` in the policy (it is \`off\`)" : `is allowed by the policy (\`llm.mode\` is \`${p.llmMode}\`)`}; \`--estimate\` shows the size first.${p.llmHarnesses.length ? ` With \`--harness\` an agent harness the policy names (${p.llmHarnesses.join(", ")}) reads it, with no model key.` : ""}`,
+      commands: [...(p.llmHarnesses.length && p.llmMode !== "off" ? [cmd("review", ` --harness ${p.llmHarnesses[0]}`)] : []), cmd("review", " --worksheet"), cmd("review", " --estimate")] });
   }
   if (!c.evals.length) {
     const tasks = target.tasks().length;
     const needResults = p.llmMode === "results" ? "The policy allows it (\`llm.mode\` is \`results\`)" : `Needs \`llm.mode\` \`results\` in the policy (it is \`${p.llmMode}\`)`;
     out.push({ group: "Complete the analysis", title: "Let a model use the tools on real questions (eval)",
       text: tasks
-        ? `The target has ${plural(tasks, "task")}. A model solves them with the tools, through the policy gate, which shows whether the listing leads it to the right tool and the right answer. ${needResults}, and it needs a model key. It costs money: read the estimate first.`
+        ? `The target has ${plural(tasks, "task")}. A model solves them with the tools, through the policy gate, which shows whether the listing leads it to the right tool and the right answer. ${needResults}, and it needs a model key${p.llmHarnesses.length ? `, or one of the agent harnesses the policy names (${p.llmHarnesses.join(", ")}), which needs none` : ""}. Through a key it costs money: read the estimate first.`
         : `Write questions with a known answer into \`tasks.json\` in \`${rel(target.dir)}/skills/\` first. A model then solves them with the tools, which shows whether the listing leads it to the right tool. ${needResults}.`,
-      commands: tasks ? [cmd("eval", " --estimate", false)] : [] });
+      commands: tasks ? [...(p.llmHarnesses.length && p.llmMode === "results" ? [cmd("eval", ` --harness ${p.llmHarnesses[0]}`, false)] : []), cmd("eval", " --estimate", false)] : [] });
   }
 
   // ---- keep
@@ -424,7 +518,7 @@ export function build(target: Target, endpoint: string, date: string): { file: s
   const stageCmd = (id: string): string => {
     const first = Object.keys(target.policy.endpoints)[0];
     const dated = !["snapshot", "monitor", "eval", "run"].includes(id) && date !== TODAY;
-    return `./mcp-examiner ${id} ${target.id}${endpoint !== first ? ` --endpoint ${endpoint}` : ""}${dated ? ` --date ${date}` : ""}`;
+    return `./mcp-examiner ${id} ${target.id}${endpoint !== first ? ` --endpoint ${endpoint}` : ""}${dated ? ` --date ${date}` : ""}${madeWith(c, id, target.policy.llmHarnesses)}`;
   };
   const tlink = (name: string | null): string => (name === null ? "<span class=dim>whole endpoint</span>" : toolIndex.has(name) ? `<a href="#t-${toolIndex.get(name)}">${code(name)}</a>` : code(name));
   const n = (s: Severity) => c.findings.filter((f) => f.severity === s).length;
@@ -452,8 +546,16 @@ export function build(target: Target, endpoint: string, date: string): { file: s
   };
   const sevTile = (s: Severity, label: string, sub: string) => tile(label, n(s), total ? `${sub}, ${n(s) && !pct(n(s), total) ? "under 1" : pct(n(s), total)}% of findings` : sub, { to: "findings", sev: s, share: pct(n(s), total) });
   const stateMark = (s: State) => `<span class="st ${s === "not run" ? "none" : s}">${s}</span>`;
+  const g = grade(c);
+  const tone = (l: string | null) => (l === null ? "idle" : l <= "B" ? "good" : l <= "D" ? "warn" : "crit");
+  const gradeBlock = `<div class=grade style="--c:var(--${tone(g.letter)})"><div class=letter title="${esc(gradeText(g))}">${g.letter ?? "–"}</div><div class=gtx>
+<p>${g.letter ? `<b>Grade ${g.letter}</b> · ${g.score} of 100 · ${esc(g.basis)}${g.held ? ` · held at ${HELD_AT} by ${plural(g.errors, "error")}` : ""}` : "<b>No grade</b> · nothing measured on this date"}</p>
+${table(["Area", "Score", "Grade", "From", "In the grade"], g.areas.map((a) => [`<a href="#${a.id === "static" ? "static" : `s-${a.id === "dynamic" ? "smoke" : a.id === "model-review" ? "review" : a.id}`}">${esc(a.name)}</a>`, a.score ?? "–", a.letter ? `<b>${a.letter}</b>` : "–", esc(a.basis), a.counted ? (a.score === null ? "not run" : "yes") : "no, judged"]), "num")}
+<p class=dim title="${esc(`${GRADES.map(([min, l]) => `${l} from ${min}`).join(", ")}. A tool counts once. Notes and style violations take nothing.`)}">Score: 100 less the share of tools with a measured error or warning.</p>
+</div></div>`;
   sheet("top", "Summary", `
 <p class=lead>${c.snap ? `${plural(tools.length, "tool")} listed by ${code(c.snap.server_info?.name ?? "an unnamed server")}, protocol ${esc(c.snap.protocol_version)}.` : "No snapshot of this endpoint yet."} ${ran} of ${st.length} stages ran. ${lead}</p>
+${gradeBlock}
 <div class=tiles>
 ${sevTile("error", "Errors", "broken or unsafe")}
 ${sevTile("warning", "Warnings", "likely to mislead an agent")}
@@ -464,8 +566,8 @@ ${tile("Stages that ran", ran, `of ${st.length}; point at a mark for its stage`,
 ${c.style ? tile("Style guide violations", c.violations.length, `${failingRules.length} of ${plural(checkedRules.length, "checked rule")} not followed${doubtedCount ? `; ${doubtedCount} on rules marked questionable` : "; counted apart"}`, { to: "style", ...(checkedRules.length ? { ring: [pct(failingRules.length, checkedRules.length), "dim"] as [number, string] } : {}) }) : ""}
 </div>
 <h3 id=ran>What ran</h3>
-${table(["Stage", "State", "What it does, and its command", "On this date", "Findings"], st.map((s) => [`<a href="#${stageAnchor(s.id)}"><b>${esc(s.name)}</b></a>`, stateMark(s.state), `${esc(s.does)}<code class=stagecmd>${esc(stageCmd(s.id))}</code>`, s.here ? esc(s.here) : "<span class=dim>–</span>", s.state === "not run" ? "<span class=dim>–</span>" : (s.id === "style" ? reqCounts(s.findings) : sevCounts(s.findings)) || `<span class=dim>${s.id === "snapshot" ? "checks nothing itself" : "none found"}</span>`]), "stages")}
-<p class=dim>Each row gives the command of its stage for this target, endpoint and date; options a run added, such as a model, are not recorded. All mechanical stages in one go: <code>${esc(stageCmd("run"))}</code>. This page: <code>${esc(stageCmd("report"))}</code>.</p>
+${table(["Stage", "State", "What it does, and its command", "On this date", "Findings"], st.map((s) => [`<a href="#${stageAnchor(s.id)}"><b>${esc(s.name)}</b></a>`, stateMark(s.state), `${esc(s.does)}<code class=stagecmd>${esc(stageCmd(s.id))}</code>`, s.here ? esc(s.here) : "<span class=dim>–</span>", s.state === "not run" ? "<span class=dim>–</span>" : (s.id === "style" ? reqCounts(s.findings) : sevCounts(s.findings)) || `<span class=dim>${s.id === "snapshot" ? "listing stored for the other stages" : "none found"}</span>`]), "stages")}
+<p class=dim>Each row gives the command of its stage for this target, endpoint and date. The review and the eval carry the harness and model their records name. All mechanical stages in one go: <code>${esc(stageCmd("run"))}</code>. This page: <code>${esc(stageCmd("report"))}</code>.</p>
 <p class=dim>"None found" means the checks this stage made found nothing. It is not a pass of the server: a stage sees only what it checks, and a stage marked partly left tools or checks out. A stage that did not run has no findings, and nothing is known there yet. The snapshot only stores the listing; lint and the style guide check it.</p>`);
 
   // ---- next
@@ -495,7 +597,7 @@ ${table(["Stage", "State", "What it does, and its command", "On this date", "Fin
     const anyEvidence = list.some((f) => evidence(f.evidence));
     const guide = c.style?.rules.find((r) => `style-${r.id}` === rule);
     const judged = guide ? `<p class=dim>Rule ${code(guide.id)} of <a href="#style">${esc(c.style!.name)}</a>, level ${guide.level.toUpperCase()}.${list[0]!.source !== "style" ? ` Judged by ${code(list[0]!.source)}: an opinion, read the quote before acting on it.` : ""}</p>`
-      : /^(model|agent):/.test(list[0]!.source) ? `<p class=dim>Judged by ${code(list[0]!.source)}. An opinion: read the quote before acting on it.</p>` : "";
+      : /^(model|agent|harness):/.test(list[0]!.source) ? `<p class=dim>Judged by ${code(list[0]!.source)}. An opinion: read the quote before acting on it.</p>` : "";
     const exp = ex ? `<dl class=exp><dt>Why it matters</dt><dd>${md(ex.why)}</dd>${ex.fix ? `<dt>${ex.use ? "If you run the server" : "What to change"}</dt><dd>${md(ex.fix)}</dd>` : ""}${ex.use ? `<dt>${ex.fix ? "If you only use it" : "What to do"}</dt><dd>${md(ex.use)}</dd>` : ""}</dl>` : "";
     const values = list.flatMap((f) => (Array.isArray(f.evidence) && f.evidence.every((v: Json) => typeof v === "string") ? (f.evidence as string[]) : []));
     const common = list.length >= 6 ? tally(values, (v) => v).filter(([, k]) => k > 1).slice(0, 8) : [];
@@ -604,7 +706,7 @@ ${tested.length ? `<details class=more><summary>Each tested tool</summary>${tabl
   stage("monitor", c.polls ? `<p>${plural(c.polls, "poll")} of tools/list.</p>` : notRun);
   if (c.judgements) {
     const j = c.judgements;
-    stage("review", `<p>Reviewer ${code(j.reviewer)} (${esc(who(String(j.reviewer ?? "reviewer:unknown")))}) judged ${plural(j.tools?.length ?? 0, "tool")} of the snapshot of ${esc(j.snapshot)}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}. The reviewer also said what each tool does, which is checked against the policy gate.</p>
+    stage("review", `<p>Reviewer ${code(j.reviewer)} (${esc(who(String(j.reviewer ?? "reviewer:unknown")))}) judged ${plural(j.tools?.length ?? 0, "tool")}${j.snapshot ? ` of the snapshot of ${esc(j.snapshot)}` : ""}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}. The reviewer also said what each tool does, which is checked against the policy gate.</p>
 ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => t.effect).map(([k, v]) => [code(k), v]), "num")}`);
   } else stage("review", c.worksheet ? "<p class=dim>A worksheet was written and has no judgements yet. See <a href=\"#next\">what to do next</a>.</p>" : notRun);
   if (c.evals.length) {
@@ -686,7 +788,7 @@ ${table(["Tool", "Named by", "Measured: reads like (score 0 to 1)", "Judged"], n
         : r.failing ? `<a href="#r-${id}-style">${hits.some((f) => f.tool) ? `${plural(r.failing, "tool")} ${r.failing === 1 ? "departs" : "depart"}` : "not followed"}</a>` : `<span class="st done">passes</span>`;
     };
     sheet("style", "Style guide", `
-<p>${esc(c.style.name)}, from <code>${esc(rel(c.style.file))}</code>: the target's own rules for what a model sees. A tool that departs from a rule is a style violation. Violations are counted here, apart from the errors, warnings and notes above: a guide is a convention, and departing from it breaks nothing by itself. MUST, SHOULD and MAY are the guide's own levels.</p>
+<p>${esc(c.style.name)}, from <code>${esc(rel(c.style.file))}</code>${c.style.source ? ` (<a href="${esc(c.style.source)}" rel="noopener noreferrer">source document</a>)` : ""}: the target's own rules for what a model sees. A tool that departs from a rule is a style violation. Violations are counted here, apart from the errors, warnings and notes above: a guide is a convention, and departing from it breaks nothing by itself. MUST, SHOULD and MAY are the guide's own levels.</p>
 <p>${reqCounts(c.violations) || "No violations."}</p>${doubtedRules.length ? `<p>${plural(doubtedRules.length, "rule")} of the guide ${doubtedRules.length === 1 ? "is" : "are"} marked <span class=doubt style="margin-left:0">questionable</span>: the guide itself doubts the rule or its level, for the reason given <a href="#style-doubt">below</a>. Such a rule is still checked, and its violations are counted apart.</p>` : ""}
 <p>${plural(c.coverage.length, "rule")}: ${count("checked")} checked on this date, ${failing.length} of them not followed. ${count("needs a reader")} need a reader, ${count("not run")} wait for the smoke test, ${count("not checked")} have no check yet. A rule that was not checked is not a pass.</p>
 ${table(["Rule", "Level", "Checked", "Result", "What it asks"], c.coverage.map((r) => {
@@ -754,6 +856,10 @@ th{font-weight:600;color:var(--dim);font-size:.82rem;white-space:nowrap}table.nu
 table.num td:not(:first-child),table.num th:not(:first-child),table.matrix td:not(:first-child),table.matrix th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 table.matrix th{white-space:normal;vertical-align:bottom;max-width:7.5rem}table.matrix td:first-child{min-width:15rem}
 table.stages td:nth-child(3){color:var(--dim);font-size:.9rem;max-width:30rem}table.stages td:nth-child(2),table.stages td:nth-child(5){white-space:nowrap}
+.grade{display:flex;gap:1.1rem;align-items:flex-start;margin:1rem 0 .2rem;padding:.9rem 1rem;background:var(--wash);border-radius:6px;border-left:4px solid var(--c)}
+.grade .letter{flex:none;width:4.6rem;height:4.6rem;border-radius:50%;border:5px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:700;line-height:1}
+.grade .gtx{flex:1;min-width:0}.grade p{margin:.1rem 0 .5rem}.grade table{margin:0}
+@media(max-width:640px){.grade{flex-direction:column}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:.7rem;margin:1rem 0 .4rem}
 .tile{background:var(--wash);border-radius:6px;padding:.75rem .95rem;display:flex;gap:.8rem;align-items:center;justify-content:space-between;border-left:4px solid transparent;print-color-adjust:exact;-webkit-print-color-adjust:exact}.tile .tx{flex:1;min-width:0}.tile .k{font-size:.84rem;color:var(--dim)}.tile .k .sev{color:var(--dim)}.tile .v{font-size:2rem;font-weight:600;line-height:1.25}.tile .s{font-size:.84rem;color:var(--dim)}
 a.tile{color:inherit;text-decoration:none}a.tile:hover,a.tile:focus-visible{outline:2px solid var(--link);outline-offset:1px}.tile .k a{color:inherit}
@@ -815,12 +921,12 @@ document.querySelectorAll('a.tile[data-only]').forEach(a=>a.addEventListener('cl
 <style>${css}
 </style>
 <nav><div><a href="#top">Summary</a><a href="#next">What to do next</a><a href="#findings">Findings</a>${c.snap ? '<a href="#overlap">Tool overlap</a>' : ""}${c.style ? '<a href="#style">Style guide</a>' : ""}<a href="#stages">Each stage</a><a href="#policy">Policy</a>${c.snap ? '<a href="#tools">Every tool</a>' : ""}</div></nav>
-<header class=page><h1>${esc(p.name)}</h1><p class=dim>MCP server analysis · target ${code(target.id)} · endpoint ${code(endpoint)} · ${esc(date)}</p>
-<p class=judges>${judges(c).length ? `<b>Model judgements in this report.</b> ${judges(c).map(esc).join(". ")}. Everything else is measured without a model.` : "<b>No model was involved in this report.</b> Every finding is measured."}</p></header>
+<header class=page><h1>${esc(p.name)}</h1><p class=dim><a href="${esc(HOME)}">mcp-examiner</a> report · target ${code(target.id)} · endpoint ${code(endpoint)} · ${esc(date)}</p>
+<p class=judges>${judges(c).length ? `<b>Model:</b> ${judges(c).map(esc).join(" · ")}` : "<b>Model:</b> none"}</p></header>
 <main>
 ${sheets.join("\n")}
 </main>
-<footer><p>Built ${esc(now())} by mcp-examiner from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. Every number is recomputed from those records on each build. No result content is printed here: counts, shapes, text of the listing quoted as evidence, and scrubbed messages only.</p>
+<footer><p>Built ${esc(now())} by <a href="${esc(HOME)}">mcp-examiner</a> from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. Every number is recomputed from those records on each build. No result content is printed here: counts, shapes, text of the listing quoted as evidence, and scrubbed messages only.</p>
 <p>Build it again: <code>./mcp-examiner report ${esc(target.id)}${endpoint !== Object.keys(p.endpoints)[0] ? ` --endpoint ${esc(endpoint)}` : ""}${date !== TODAY ? ` --date ${esc(date)}` : ""}</code>. Each build is a new file; this one is <code>${esc(path.basename(file))}</code>.</p></footer>
 <script>${js}
 </script>

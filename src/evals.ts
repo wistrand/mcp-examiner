@@ -29,6 +29,7 @@
 import path from "node:path";
 import { PolicyDenied, Session, classify, payloadOf, resultOf } from "./client.ts";
 import { Llm, LlmError, estimateTokens, parseJson } from "./llm.ts";
+import type { Asker } from "./llm.ts";
 import { appendJsonl, finding, now, readJsonl, redact } from "./records.ts";
 import type { Finding } from "./records.ts";
 import * as js from "./schema.ts";
@@ -85,7 +86,7 @@ function answerOf(text: string): string {
 }
 
 /** What grades a rubric: a model client, or a harness asked the same question. */
-export type Judge = { model: string; json(system: string, user: string): Promise<Json> };
+export type Judge = Pick<Asker, "model" | "json">;
 
 export async function grade(task: Task, answer: string, s: Session, judge: Judge | null): Promise<{ passed: boolean | null; grader: string; detail?: string }> {
   const a = task.answer;

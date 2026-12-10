@@ -14,6 +14,7 @@ import * as lint from "./lint.ts";
 import { LlmError } from "./llm.ts";
 import * as monitor from "./monitor.ts";
 import * as negative from "./negative.ts";
+import * as pack from "./pack.ts";
 import * as pagination from "./pagination.ts";
 import { now, redact, redactResult, shape, writeJson } from "./records.ts";
 import type { Finding } from "./records.ts";
@@ -71,6 +72,8 @@ Reporting
   findings <target>             every finding of the date as JSON lines        [--level L] [--severity S]
                                 --style prints the style violations instead
   report <target>               build a report; each build is a new time-stamped file
+  pack <target>                 one zip of the target, its newest records, snapshots and report; unpacked at the root
+                                of a clone it can be viewed, built again or run again. --date picks another day's records
   run <target>                  snapshot, conformance, lint, smoke, negative, pagination, style, report  [--steps a,b] [--with-llm] [--list]
 
 Common options: --endpoint NAME (default: the first in the policy)   --date YYYY-MM-DD (default: today)
@@ -204,21 +207,14 @@ const STEPS: Step[] = [
     name: "review", llm: true, run: async (t, endpoint) => {
       const snap = needSnapshot(t, endpoint);
       if (opt.harness) harness.permit(t.policy, opt.harness, "metadata");
-      if (opt.harness && !opt.worksheet) {
-        // The harness judges on its own model: this writes the worksheet, starts the harness on a copy, and takes the judgements back.
-        const sheet = review.worksheet(t, snap, date);
-        const skill = fs.readFileSync(path.join(ROOT, "skills", "review-by-harness", "SKILL.md"), "utf8").replace(/^---[\s\S]*?---\s*/, "");
-        console.log(`worksheet -> ${rel(sheet)}\n${opt.harness} is judging ${snap.tools.length} tools; this takes a while and prints nothing until it ends.`);
-        const file = await harness.runReview(t, sheet, { harness: opt.harness, model: opt.model, instructions: skill });
-        console.log(`judgements -> ${rel(file)}`);
-        const odd = review.unknownSeverities(review.load(t, endpoint, date));
-        if (Object.keys(odd).length) console.log(`The reviewer used severities the worksheet does not define (${Object.entries(odd).map(([k, n]) => `${k}: ${n}`).join(", ")}). They are read as notes.`);
-        return printFindings(review.findings(t, snap, review.load(t, endpoint, date)));
-      }
       if (opt.worksheet) return console.log(`worksheet -> ${rel(review.worksheet(t, snap, date))}\nWrite judgements.json next to it, then build the report.`);
       if (opt.estimate) return console.log(JSON.stringify(review.estimate(t, snap), null, 2));
-      const file = await review.run(t, snap, date, { model: opt.model, pairsOnly: opt.pairs });
+      // With a harness, each batch is a fresh run of it with no tools; the batches and the checks on the answers are the same.
+      const asker = opt.harness ? harness.asModel(t, opt.harness, harness.startModel(opt.harness, opt.model)) : undefined;
+      const file = await review.run(t, snap, date, { model: opt.model, pairsOnly: opt.pairs, asker, reviewer: asker?.reviewer });
       console.log(`judgements -> ${rel(file)}`);
+      const odd = review.unknownSeverities(review.load(t, endpoint, date));
+      if (Object.keys(odd).length) console.log(`The reviewer used severities the rubric does not define (${Object.entries(odd).map(([k, n]) => `${k}: ${n}`).join(", ")}). They are read as notes.`);
       printFindings(review.findings(t, snap, review.load(t, endpoint, date)));
     },
   },
@@ -238,7 +234,7 @@ const STEPS: Step[] = [
   {
     name: "report", run: async (t, endpoint) => {
       const out = report.build(t, endpoint, date);
-      console.log(`${summarize(out.data.findings)}${out.data.style ? `; ${summarizeStyle(out.data.violations, doubtedRules(out.data))}` : ""} -> ${rel(out.file)}`);
+      console.log(`${report.gradeText(report.grade(out.data))}; ${summarize(out.data.findings)}${out.data.style ? `; ${summarizeStyle(out.data.violations, doubtedRules(out.data))}` : ""} -> ${rel(out.file)}`);
       if (out.unexplained.length) console.log(`no explanation in src/rules.ts for: ${out.unexplained.join(", ")}`);
       console.log(`\nWhat to do next (the report says why):\n${report.stepsText(out.steps)}`);
     },
@@ -290,9 +286,8 @@ async function main(): Promise<number> {
     if (allTargetIds().includes(targetId) || fs.existsSync(dest)) throw new TargetError(`target ${targetId} exists`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.cpSync(path.join(TARGETS, "_template"), dest, { recursive: true });
-    const file = path.join(dest, "policy.md");
-    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("TARGET_ID", targetId));
-    console.log(`Created ${rel(dest)}/. Edit policy.md first: the endpoint, then what may be called.`);
+    for (const file of ["policy.md", "README.md"].map((f) => path.join(dest, f))) fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("TARGET_ID", targetId));
+    console.log(`Created ${rel(dest)}/. Edit policy.md first: the endpoint, then what may be called. README.md is for whoever runs it next.`);
     return 0;
   }
 
@@ -374,6 +369,16 @@ async function main(): Promise<number> {
       for (const f of opt.style ? c.violations : c.findings) {
         if ((!opt.level || f.level === opt.level) && (!opt.severity || f.severity === opt.severity)) console.log(JSON.stringify(f));
       }
+      return 0;
+    }
+    case "pack": {
+      // The newest date with records, unless one is named: a pack is of what was last measured.
+      const made = pack.run(t, opt.date ?? pack.dates(t).at(-1) ?? TODAY);
+      console.log(`${made.files} files: ${t.id}, its records of ${made.date}, snapshots and ${made.reports ? "report" : "no report"}; ${Math.ceil(made.bytes / 1024)} kB -> ${rel(made.file)}`);
+      if (!made.reports) console.log(`No report of ${made.date} exists to pack; \`report ${t.id}${made.date === TODAY ? "" : ` --date ${made.date}`}\` builds one.`);
+      if (t.local) console.log("This is a local target: the pack names it and its endpoints. Keep it out of the repository and share it only with who may see the target.");
+      if (t.policy.storeResults === "full") console.log("The policy stores results in full, so the pack holds result content.");
+      console.log(`To use it, unpack at the root of a clone: unzip ${rel(made.file)} -d <clone>.${t.policy.authMethod === "none" ? "" : ` Login state is not packed: \`auth ${t.id} login\` there before a stage that connects.`}`);
       return 0;
     }
     case "run":

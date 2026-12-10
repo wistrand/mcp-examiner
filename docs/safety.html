@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html" aria-current=page>Policy and safety</a><a href="layout.html">Files and options</a></nav></div></header>
+<header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html">Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html" aria-current=page>Policy and safety</a><a href="layout.html">Files and options</a><a href="https://github.com/wistrand/mcp-examiner">GitHub</a></nav></div></header>
 <main>
 <h1>Policy and safety</h1>
 <p class="lead">Analysing a server means sending it requests, and some tools write, send or cost money. Each target has a policy that says what may be done, and the examiner enforces it in one place.</p>
@@ -58,11 +58,12 @@
 </table>
 <p><code>llm.base_url</code> pins the provider. A run stops when <code>llm.max_tokens_per_run</code> is spent. <code>--estimate</code> shows the size of a run and sends nothing.</p>
 <p><code>llm.harnesses</code> lists the agent harnesses that may do a model stage on their own model. It is empty by default, so none may. A harness reaches the target only through the examiner's own MCP server, which applies the same gate to every call.</p>
+<p>A listing and a tool result are text from the server under examination, and the harness reads them. Claude Code is started with no built-in tool, so such text cannot make it read or write a file. Codex keeps its shell: its sandbox stops writes and the network, not reads. Weigh that before giving Codex a server you do not trust.</p>
 
 <h2>Secrets</h2>
 <p>OAuth tokens are stored under <code>~/.config/mcp-examiner/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>
 <p class=next>Next: <a href="layout.html">Files and options</a></p>
 </main>
-<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0.</p></footer>
+<footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
 </body>
 </html>
