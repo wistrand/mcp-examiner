@@ -12,7 +12,7 @@
 <h1>Files and options</h1>
 <p class="lead">What a person writes about a server is in <code>targets/</code>. What the examiner writes is in <code>out/</code>. Both are grouped by target.</p>
 
-<h2>Input: a target</h2>
+<h2 id="input-a-target">Input: a target<a class="anchor" href="#input-a-target" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <pre><code>targets/&lt;id&gt;/
   policy.md                 what may be done to the server, and why
   style.md                  optional: the owner's style rules, checked and shown in the report
@@ -22,7 +22,7 @@
     tasks.json              questions with a known answer, for eval</code></pre>
 <p>Skills are what a run teaches: how to call the tools, traps, limits. The examiner uses the fixtures as arguments and the tasks as eval questions, and a model that reviews or uses the tools is given the skill text.</p>
 
-<h2>Output</h2>
+<h2 id="output">Output<a class="anchor" href="#output" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <pre><code>out/&lt;id&gt;/
   snapshots/&lt;endpoint&gt;.&lt;time&gt;.json       the listing as captured; never overwritten
   data/&lt;date&gt;/&lt;stage&gt;/...                stage records, one directory per day
@@ -32,7 +32,7 @@
 <p>Stage data is kept per day because the stages build on each other: negative testing and pagination start from the smoke test's calls of the same day. A report describes one day. To add to an earlier day's analysis, pass <code>--date YYYY-MM-DD</code> to each command.</p>
 <p>Everything under <code>out/</code> is ignored by git. Snapshots are small and never overwritten; keep the directory if you want to follow changes over months.</p>
 
-<h2>Moving the output</h2>
+<h2 id="moving-the-output">Moving the output<a class="anchor" href="#moving-the-output" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th>Setting</th><th>Effect</th></tr>
 <tr><td><code>--out DIR</code> or <code>MCPE_OUT=DIR</code></td><td>another root for all targets; a target writes to <code>DIR/&lt;id&gt;/</code></td></tr>
@@ -41,7 +41,7 @@
 </table>
 <p>The command line and the environment win over the policy.</p>
 
-<h2>Options every command takes</h2>
+<h2 id="options-every-command-takes">Options every command takes<a class="anchor" href="#options-every-command-takes" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th>Option</th><th>Meaning</th></tr>
 <tr><td><code>--endpoint NAME</code></td><td>which endpoint of the target; the default is the first in the policy</td></tr>
@@ -50,7 +50,7 @@
 </table>
 <p>Run <code>./mcp-examiner</code> with no arguments for every command and its options.</p>
 
-<h2>Environment</h2>
+<h2 id="environment">Environment<a class="anchor" href="#environment" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th>Variable</th><th>Meaning</th></tr>
 <tr><td><code>MCPE_OUT</code></td><td>the output root</td></tr>
@@ -61,5 +61,6 @@
 
 </main>
 <footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
+<script src="site.js" defer></script>
 </body>
 </html>

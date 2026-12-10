@@ -12,13 +12,13 @@
 <h1>Policy and safety</h1>
 <p class="lead">Analysing a server means sending it requests, and some tools write, send or cost money. Each target has a policy that says what may be done, and the examiner enforces it in one place.</p>
 
-<h2>The policy</h2>
+<h2 id="the-policy">The policy<a class="anchor" href="#the-policy" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p><code>targets/&lt;id&gt;/policy.md</code> has two halves. A JSON block at the top is enforced. The prose below it is for people and agents: who owns the server, who agreed to the analysis, why each setting is what it is.</p>
 <pre><code>"calls": { "mode": "read-only", "allow": [], "deny": ["delete_*"], "max_calls": 200 },
 "data":  { "classification": "confidential", "store_results": "shape", "redact_tools": [] },
 "llm":   { "mode": "off" }</code></pre>
 
-<h2>Which tools are called</h2>
+<h2 id="which-tools-are-called">Which tools are called<a class="anchor" href="#which-tools-are-called" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th><code>calls.mode</code></th><th>Tools that are called</th></tr>
 <tr><td><code>none</code></td><td>none; this is the default</td></tr>
@@ -30,17 +30,17 @@
 <pre><code>./mcp-examiner policy my-server</code></pre>
 <p>This shows the decision and the reason for every listed tool before anything is called.</p>
 
-<h2>The gate</h2>
+<h2 id="the-gate">The gate<a class="anchor" href="#the-gate" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p>Every message to a server goes through one function. Lifecycle and list methods pass. A tool call is checked against the policy, counted against <code>calls.max_calls</code> and spaced by <code>calls.min_interval_ms</code>. No other code opens a connection, so there is no path around the policy. This holds for a model in an eval too: it is offered only the tools the gate allows, and each call it makes passes the gate again.</p>
 
-<h2>Failing closed</h2>
+<h2 id="failing-closed">Failing closed<a class="anchor" href="#failing-closed" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ul>
 <li>A missing key means the restrictive value.</li>
 <li>An unknown key is an error, so a typo cannot open anything.</li>
 <li>A new target allows no calls, stores only shapes and sends nothing to a model.</li>
 </ul>
 
-<h2>What is stored</h2>
+<h2 id="what-is-stored">What is stored<a class="anchor" href="#what-is-stored" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th><code>data.store_results</code></th><th>What a record keeps of a result</th></tr>
 <tr><td><code>shape</code></td><td>the structure only: paths and types; this is the default</td></tr>
@@ -49,7 +49,7 @@
 </table>
 <p>Status, timing, size and the result's shape are kept in every mode; the report needs nothing else. Tools matching <code>data.redact_tools</code> are always stored redacted, arguments included. Error messages are scrubbed of things that look like tokens, mail addresses and long identifiers, and under <code>shape</code> they are not stored.</p>
 
-<h2>Models</h2>
+<h2 id="models">Models<a class="anchor" href="#models" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th><code>llm.mode</code></th><th>What may be sent to a model</th></tr>
 <tr><td><code>off</code></td><td>nothing; this is the default</td></tr>
@@ -60,10 +60,11 @@
 <p><code>llm.harnesses</code> lists the agent harnesses that may do a model stage on their own model. It is empty by default, so none may. A harness reaches the target only through the examiner's own MCP server, which applies the same gate to every call.</p>
 <p>A listing and a tool result are text from the server under examination, and the harness reads them. Claude Code is started with no built-in tool, so such text cannot make it read or write a file. Codex keeps its shell: its sandbox stops writes and the network, not reads. Weigh that before giving Codex a server you do not trust.</p>
 
-<h2>Secrets</h2>
+<h2 id="secrets">Secrets<a class="anchor" href="#secrets" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p>OAuth tokens are stored under <code>~/.config/mcp-examiner/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>
 <p class=next>Next: <a href="layout.html">Files and options</a></p>
 </main>
 <footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
+<script src="site.js" defer></script>
 </body>
 </html>

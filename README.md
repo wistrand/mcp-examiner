@@ -420,6 +420,31 @@ cannot make it read or write a file. Codex keeps its shell: its sandbox stops
 writes and the network, not reads. Weigh that before giving Codex a server you
 do not trust.
 
+## With a coding agent
+
+A coding agent can run the examiner for you. Start it in the clone and say what
+you want:
+
+```
+cd mcp-examiner
+claude          # or: codex
+```
+
+```
+Examine the MCP server at https://example.com/mcp. Create a target for it,
+run what its policy allows without calling a tool, and show me the report.
+```
+
+The agent reads [CLAUDE.md](CLAUDE.md) on start (`AGENTS.md` is the same file),
+which holds the commands and the rules: read the policy first, never widen it
+without being told, ask before a paid model run. No skill has to be installed.
+
+An agent started this way has its shell and its file tools while it reads the
+server's listing and results, and that text is written by the server. That is
+fine for your own server. For a server you do not trust, run the commands
+yourself; `review --harness claude` and `eval --harness claude` start Claude Code
+with no such tools. Codex keeps a shell that can read files.
+
 ## Sharing a target and its results
 
 `pack` writes one zip that holds a target and its newest results. Someone with a
@@ -563,7 +588,8 @@ endpoints takes `--endpoint NAME`; the default is the first one in the policy.
 
 ## For agents
 
-See [CLAUDE.md](CLAUDE.md).
+See [CLAUDE.md](CLAUDE.md). How a person hands the work to an agent is in
+[With a coding agent](#with-a-coding-agent).
 
 ## Tests
 

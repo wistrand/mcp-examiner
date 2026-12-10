@@ -12,7 +12,7 @@
 <h1>Analyze any MCP server: listing, protocol, tools</h1>
 <p class="lead">mcp-examiner reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
 
-<h2>Install</h2>
+<h2 id="install">Install<a class="anchor" href="#install" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p>Installing is cloning the repository. There is no package to install and nothing to build; it needs Node 26 or later.</p>
 <pre><code>git clone https://github.com/wistrand/mcp-examiner.git
 cd mcp-examiner
@@ -22,7 +22,7 @@ cd mcp-examiner
 <figure><img src="img/report-summary.png" alt="The top of a report: the model behind its judgements, a grade from A to F with the score of each area, tiles with counts of errors, warnings and notes with their share of all findings, rings for affected tools and answered calls, a mark per stage, a count of style violations, and a table of the stages that ran." width="1200" height="1400">
 <figcaption>The top of a report. Every stage is listed with what it did on that day. A stage that did not run is shown as such; it is not a pass.</figcaption></figure>
 
-<h2>What it looks at</h2>
+<h2 id="what-it-looks-at">What it looks at<a class="anchor" href="#what-it-looks-at" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p>Five levels, ordered by how much they touch the server and how much they cost. Each can run alone.</p>
 <table>
 <tr><th>Level</th><th>What is done</th><th>Sent to the server</th><th>Needs a model</th></tr>
@@ -33,7 +33,7 @@ cd mcp-examiner
 <tr><td>Eval</td><td>A model answers questions with the tools and the answers are graded.</td><td>tool calls a model chooses, gated</td><td>yes</td></tr>
 </table>
 
-<h2>What makes it different</h2>
+<h2 id="what-makes-it-different">What makes it different<a class="anchor" href="#what-makes-it-different" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ul class="cards">
 <li><b>It knows no server</b><span>Everything about a server is data in a target directory: a policy and skills. The code is the same for every server.</span></li>
 <li><b>A policy decides every call</b><span>A new target allows nothing. Every message to the server passes one gate, and a deny pattern wins over everything.</span></li>
@@ -43,7 +43,7 @@ cd mcp-examiner
 <li><b>Nothing to install</b><span>Node runs the TypeScript sources directly. There are no runtime dependencies.</span></li>
 </ul>
 
-<h2>Where to go</h2>
+<h2 id="where-to-go">Where to go<a class="anchor" href="#where-to-go" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ul>
 <li><a href="guide.html">Guide</a>: the bundled server first, then your own server step by step.</li>
 <li><a href="report.html">The report</a>: how to read it.</li>
@@ -53,5 +53,6 @@ cd mcp-examiner
 <p class=next>Next: <a href="guide.html">Guide</a></p>
 </main>
 <footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
+<script src="site.js" defer></script>
 </body>
 </html>

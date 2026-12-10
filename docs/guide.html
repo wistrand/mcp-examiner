@@ -12,14 +12,14 @@
 <h1>Guide</h1>
 <p class="lead">Try the bundled server, then analyse your own. Each step says what is sent to the server. Until step 4 no tool is called.</p>
 
-<h2>Install</h2>
+<h2 id="install">Install<a class="anchor" href="#install" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p>Installing is cloning the repository. There is no package to install and nothing to build: Node runs the TypeScript sources directly.</p>
 <pre><code>git clone https://github.com/wistrand/mcp-examiner.git
 cd mcp-examiner
 ./mcp-examiner</code></pre>
 <p>It needs Node 26 or later and git. <code>./mcp-examiner</code> with no arguments prints every command; all commands are run from the root of the clone. To update, <code>git pull</code>. <code>npm install</code> is needed only for <code>npm run typecheck</code>.</p>
 
-<h2>Try the bundled server</h2>
+<h2 id="try-the-bundled-server">Try the bundled server<a class="anchor" href="#try-the-bundled-server" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <pre><code>./mcp-examiner run stub</code></pre>
 <p>The stub server has planted defects. The run prints one block per stage and ends with the path of the report and a list of next steps:</p>
 <pre><code>== snapshot
@@ -41,14 +41,14 @@ What to do next (the report says why):
 <p>Two more bundled targets, <code>microsoft-learn</code> and <code>aws-knowledge</code>, point at real public servers that need no login. Their policies allow no tool call, so only the stages that read the listing run: <code>./mcp-examiner run microsoft-learn --steps snapshot,conformance,lint,report</code>.</p>
 <p><code>everything</code> is the MCP project's reference server, started over stdio with <code>npx</code>. It runs on your own machine, so its policy allows the read-only tools and every mechanical stage runs: <code>./mcp-examiner run everything</code>. The first command downloads the package from npm.</p>
 
-<h2>Your own server</h2>
+<h2 id="your-own-server">Your own server<a class="anchor" href="#your-own-server" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ol class="steps">
-<li><b>Create the target</b>
+<li id="step-1"><b>Create the target</b><a class="anchor" href="#step-1" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner new my-server</code></pre>
 <p>For a server whose name, endpoints or tool listing should not be committed, add <code>--local</code>: the target then lives in <code>targets-local/</code>, which git ignores. Output under <code>out/</code> is never committed, for any target.</p>
 <p>This creates <code>targets/my-server/</code> from a template. Its policy allows nothing: no tool calls, only the shape of results stored, nothing sent to a model.</p></li>
 
-<li><b>Point it at the server</b>
+<li id="step-2"><b>Point it at the server</b><a class="anchor" href="#step-2" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <p>Edit the block at the top of <code>targets/my-server/policy.md</code>:</p>
 <pre><code>"endpoints": { "main": { "transport": "streamable-http", "url": "https://mcp.example.com/mcp" } },
 "auth": { "method": "oauth" },</code></pre>
@@ -64,21 +64,21 @@ What to do next (the report says why):
 <pre><code>./mcp-examiner auth my-server login</code></pre>
 <p>Write the prose sections of the policy as well: who owns the server, who agreed to the analysis, which account is used.</p></li>
 
-<li><b>Look without calling anything</b>
+<li id="step-3"><b>Look without calling anything</b><a class="anchor" href="#step-3" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner run my-server</code></pre>
 <p>With <code>calls.mode</code> still <code>none</code>, this captures the listing, checks the protocol and runs the static rules. The dynamic stages print <code>not_called</code> for every tool. The report already holds the findings on names, descriptions, schemas and annotations.</p></li>
 
-<li><b>Decide what may be called</b>
+<li id="step-4"><b>Decide what may be called</b><a class="anchor" href="#step-4" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner policy my-server</code></pre>
 <p>This lists every tool with the gate's decision and its reason. Then open the policy up:</p>
 <pre><code>"calls": { "mode": "read-only", "allow": [], "deny": ["delete_*", "send_*"] },</code></pre>
 <p>Read the descriptions and deny every tool that writes, sends or costs money, whatever its annotations say. See <a href="safety.html">Policy and safety</a> for the modes.</p></li>
 
-<li><b>Call the tools</b>
+<li id="step-5"><b>Call the tools</b><a class="anchor" href="#step-5" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner run my-server</code></pre>
 <p>The smoke test calls each allowed tool once. Arguments come from fixtures, then from schema examples, defaults and enum members, and last from a guess. Negative testing repeats each call that answered with one mistake at a time. Pagination probes tools that take a page size.</p></li>
 
-<li><b>Give tools arguments that work</b>
+<li id="step-6"><b>Give tools arguments that work</b><a class="anchor" href="#step-6" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <p>The report lists the tools that did not answer. Try a call by hand, through the same gate:</p>
 <pre><code>./mcp-examiner call my-server search_notes --args '{"query": "note", "limit": 5}'</code></pre>
 <p>Write each working call into <code>fixtures.json</code> in the target's skill directory. A fixture can save a value from its result for a later one:</p>
@@ -92,7 +92,7 @@ What to do next (the report says why):
 ./mcp-examiner pagination my-server
 ./mcp-examiner report my-server</code></pre></li>
 
-<li><b>Optional: a reader's judgement, and a model using the tools</b>
+<li id="step-7"><b>Optional: a reader's judgement, and a model using the tools</b><a class="anchor" href="#step-7" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner review my-server --worksheet</code></pre>
 <p>This writes a worksheet that a person or a coding agent fills in. Nothing is sent to the server or to a model.</p>
 <p>To use a model, the policy's <code>llm.mode</code> must allow it: <code>metadata</code> for <code>review</code>, <code>results</code> for <code>eval</code>. The model is reached through an OpenAI-compatible endpoint, OpenRouter by default. Both commands cost money; <code>--estimate</code> shows the size first and sends nothing.</p>
@@ -109,21 +109,30 @@ What to do next (the report says why):
 <p>Both commands start the harness themselves, headless, in a new empty directory; <code>--model</code> names its model (<code>sonnet</code> for <code>claude</code> when not given). For the review the harness answers the same batches a model endpoint would, one fresh run per batch with no tools. For the eval each task gets a fresh run whose only tools come from an MCP server of the examiner, which sends every call through the policy gate and records the run. <code>claude</code> and <code>codex</code> are built in; for another harness, <code>--plan</code> prints what to start it with.</p>
 </li>
 
-<li><b>Optional: check your own style guide</b>
+<li id="step-8"><b>Optional: check your own style guide</b><a class="anchor" href="#step-8" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <p>If the server has house rules for what a model sees, such as a name form or a shared vocabulary, write them into <code>targets/my-server/style.md</code>: a block of rules, each naming a generic check and giving it its data. <code>targets/stub/style.md</code> is an example.</p>
 <pre><code>./mcp-examiner style my-server</code></pre>
 <p>A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY. Violations are counted apart from errors, warnings and notes. A rule can carry <code>"questionable"</code> with a sentence on why it, or its level, is in doubt: it is still checked, and the report marks it and counts its violations apart.</p></li>
 
-<li><b>Keep it current</b>
+<li id="step-9"><b>Keep it current</b><a class="anchor" href="#step-9" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner snapshot my-server
 ./mcp-examiner diff my-server
 ./mcp-examiner monitor my-server --hours 1</code></pre>
 <p>Servers change their tools without notice. A later snapshot lets <code>diff</code> show what was added, removed, renamed or changed. Write what a run taught into the target's skills and the "Known" section of its policy, so the next run and the agents that use the server start from there.</p></li>
 </ol>
 
-<h2 id="pack">Sharing a target and its results</h2>
+<h2 id="agent">With a coding agent<a class="anchor" href="#agent" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
+<p>A coding agent can run the examiner for you. Start it in the clone and say what you want:</p>
+<pre><code>cd mcp-examiner
+claude          # or: codex</code></pre>
+<pre><code>Examine the MCP server at https://example.com/mcp. Create a target for it,
+run what its policy allows without calling a tool, and show me the report.</code></pre>
+<p>The agent reads <code>CLAUDE.md</code> on start (<code>AGENTS.md</code> is the same file), which holds the commands and the rules: read the policy first, never widen it without being told, ask before a paid model run. No skill has to be installed.</p>
+<p>An agent started this way has its shell and its file tools while it reads the server's listing and results, and that text is written by the server. That is fine for your own server. For a server you do not trust, run the commands yourself; <code>review --harness claude</code> and <code>eval --harness claude</code> start Claude Code with no such tools. Codex keeps a shell that can read files.</p>
+
+<h2 id="pack">Sharing a target and its results<a class="anchor" href="#pack" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <p><code>pack</code> writes one zip that holds a target and its newest results. Someone with a clone of the repository unpacks it and has the same target, records and report.</p>
-<h3>Make a pack</h3>
+<h3 id="make-a-pack">Make a pack<a class="anchor" href="#make-a-pack" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h3>
 <pre><code>./mcp-examiner pack my-server</code></pre>
 <p>The last line names the file: <code>out/my-server/packs/my-server.&lt;date&gt;.&lt;time&gt;.zip</code>. <code>--date 2026-12-09</code> packs another day's records in place of the newest.</p>
 <table>
@@ -138,7 +147,7 @@ What to do next (the report says why):
 </tbody>
 </table>
 <p>Not in the pack: login state, older dates, and the files a harness run was started with.</p>
-<h3>Use a pack</h3>
+<h3 id="use-a-pack">Use a pack<a class="anchor" href="#use-a-pack" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h3>
 <ol>
 <li>Get a clone of the repository and Node 26:
 <pre><code>git clone https://github.com/wistrand/mcp-examiner.git
@@ -159,14 +168,14 @@ The names in the zip are the paths of a clone, so the target lands in <code>targ
 </table>
 The date is the one in the zip's name. Reading the report and building it again need no network and no login. Running the stages again reaches the server: a target with a login needs <code>./mcp-examiner auth my-server login</code> first.</li>
 </ol>
-<h3>Before you send one</h3>
+<h3 id="before-you-send-one">Before you send one<a class="anchor" href="#before-you-send-one" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h3>
 <ul>
 <li>A pack of a target under <code>targets-local/</code> names the target and its endpoints. Send it only to people who may see that target.</li>
 <li>With <code>"store_results": "full"</code> in the policy, the records hold what the tools returned. <code>pack</code> says so when it writes the file.</li>
 <li><code>unzip</code> asks before it replaces a file. A pack of a target that the clone already has replaces that target's policy and skills if you say yes.</li>
 </ul>
 
-<h2>When something looks wrong</h2>
+<h2 id="when-something-looks-wrong">When something looks wrong<a class="anchor" href="#when-something-looks-wrong" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <table>
 <tr><th>What you see</th><th>What it means and what to do</th></tr>
 <tr><td><code>no snapshot of &lt;id&gt;/&lt;endpoint&gt;</code></td><td>Nothing has been captured yet. Run <code>./mcp-examiner snapshot &lt;id&gt;</code>.</td></tr>
@@ -179,5 +188,6 @@ The date is the one in the zip's name. Reading the report and building it again 
 <p class=next>Next: <a href="report.html">The report</a></p>
 </main>
 <footer><p>mcp-examiner runs on Node 26 with no build step and no runtime dependency. The command reference is <code>./mcp-examiner</code> with no arguments. Licensed under the Apache License 2.0. Source: <a href="https://github.com/wistrand/mcp-examiner">github.com/wistrand/mcp-examiner</a>.</p></footer>
+<script src="site.js" defer></script>
 </body>
 </html>
