@@ -12,6 +12,7 @@ out/<target>/data/<date>/pagination/<endpoint>/pagination.jsonl
 out/<target>/data/<date>/monitor/<endpoint>/polls.jsonl, events.jsonl
 out/<target>/data/<date>/review/<endpoint>/worksheet.json, judgements.json
 out/<target>/data/<date>/evals/<endpoint>/runs.jsonl
+out/<target>/data/<date>/evals/<endpoint>/harness/<task>.mcp.json   what to start a harness with, from eval --harness
 out/<target>/data/<date>/explore/<endpoint>/<time>.<tool>.json     from ./mcp-examiner call
 out/<target>/data/<date>/findings.<endpoint>.json              copy written by the report: findings, then style violations
 out/<target>/reports/<endpoint>.<stamp>[.data-<date>].html
@@ -98,5 +99,6 @@ guarantee; under `shape` messages are not stored at all.
 A finding's keys are `Finding` in `src/records.ts`. A style violation is a finding
 with `requirement`. For the stage records, read the record-building code, not a
 copy here: `smoke.run`, `negative.run`,
-`pagination.run`, `monitor.run`, `review.run`, `evals.run`. Each `findings`
+`pagination.run`, `monitor.run`, `review.run`, `evals.run`, and `serve` in
+`src/harness.ts` for an eval run through a harness. Each `findings`
 function next to it shows which keys carry meaning.

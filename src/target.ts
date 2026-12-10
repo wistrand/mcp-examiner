@@ -78,7 +78,7 @@ const KEYS: Record<string, string[]> = {
   calls: ["mode", "allow", "deny", "operations", "max_calls", "min_interval_ms", "timeout_s"],
   operation: ["argument", "allow", "deny"],
   data: ["classification", "store_results", "redact_tools"],
-  llm: ["mode", "base_url", "api_key_env", "model", "api", "headers", "params", "max_tokens_per_run"],
+  llm: ["mode", "base_url", "api_key_env", "model", "api", "headers", "params", "max_tokens_per_run", "harnesses"],
 };
 
 export class TargetError extends Error {}
@@ -146,6 +146,8 @@ export class Policy {
   llmBaseUrl: string | undefined;
   /** The name of the environment variable that holds the model key. Never the key. */
   llmKeyEnv: string | undefined;
+  /** The agent harnesses that may drive a model stage on this target, by name. Empty: none may. */
+  llmHarnesses: string[];
   /** The model used when the run names none. */
   llmModel: string | undefined;
   /** Extra request headers for the model endpoint: name to value, a value "$env:NAME" being read from the environment. */
@@ -228,6 +230,9 @@ export class Policy {
     if (llm.api_key_env !== undefined && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(llm.api_key_env)) throw new TargetError(`${file}: llm.api_key_env is the name of an environment variable, not the key itself`);
     this.llmKeyEnv = llm.api_key_env;
     this.llmModel = llm.model;
+    const harnesses = llm.harnesses ?? [];
+    if (!Array.isArray(harnesses) || harnesses.some((h) => typeof h !== "string" || !/^[a-z0-9][a-z0-9._-]{0,39}$/.test(h))) throw new TargetError(`${file}: llm.harnesses is a list of harness names: lower-case letters, digits, ".", "_" and "-"`);
+    this.llmHarnesses = harnesses;
     this.llmApi = oneOf(llm.api ?? "chat-completions", LLM_APIS, "llm.api", file);
     const headers = llm.headers ?? {};
     if (typeof headers !== "object" || headers === null || Array.isArray(headers)) throw new TargetError(`${file}: llm.headers is an object of header name to value`);

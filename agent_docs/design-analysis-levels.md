@@ -107,6 +107,45 @@ tool was among them. Input the endpoint reports as read from its cache is
 recorded apart and counts a tenth against `llm.max_tokens_per_run`. Compare
 modes on separate dates or endpoints: `summary` pools the runs of one file.
 
+### Through an agent harness
+
+`src/harness.ts` lets a coding agent's command line do the model's part, so that
+no model key is needed. For the review the harness fills in the worksheet. For
+the eval, `serve` is an MCP server over stdio that the harness gets as its only
+server: it lists the tools the gate allows, forwards each call through
+`Session.request`, and records the run in the same file and with the same keys
+as `evals.run`. One process is one run of one task.
+
+Two tools of the server's own frame a run. The harness reads the task from
+`examiner_task` and hands the answer to `examiner_answer`, which grades and
+writes the record. That way the prompt the harness is started with is the same
+for every task, and the answer does not have to be fished out of the harness's
+output. A harness that stops without answering leaves a record with the outcome
+`no_answer` and the calls it made.
+
+A rubric is graded by the harness too: `judgeBy` starts a fresh run with no
+tools that reads the question, the rubric and the answer, as the judge model
+does on the other path. It does not see the tool results, so a rubric about
+faithfulness to them cannot be judged well by either.
+
+What this path cannot do: count tokens, or hold the harness's own behaviour still. Its system prompt, its tool
+search and its handling of long results are part of what is measured, and they
+change with the harness's version. The record carries `tools_mode: "harness"`,
+the harness name, the client name it sent at `initialize`, and
+`started_in_repository`: a harness started inside this repository can read its
+instruction files and `tasks.json` with the expected answers, so such a run does
+not count. Do not pool such
+runs with those of a model endpoint.
+
+`review --harness` and `eval --harness` start the harness themselves: `LAUNCH`
+in `src/harness.ts` holds the command lines of the built-in ones, each run gets
+a new empty directory, and the prompt goes in on standard input. What a harness
+prints is not kept, because it is result content. After each eval run the
+record file is checked, since a harness can exit 0 without having reached the
+server. The Agent Skills under `skills/` describe the same by hand, for a
+harness that is not built in or a run someone wants to drive themselves; the
+review skill's text is also what the built-in review run is given.
+
 `--no-skills` runs without the target's skills in the system prompt. Running both
 ways measures what the skills are worth, which is also a measure of what the
 listing fails to say.

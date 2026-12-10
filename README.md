@@ -91,7 +91,10 @@ every mechanical stage runs. The first command downloads the package from npm:
 
 ## Reading the report
 
-The page has up to eight parts, in this order.
+The page has up to eight parts, in this order. Under the title, one line says
+which model judgements the report holds: for the review and the eval, the harness
+and its model, or the model reached through an endpoint, and who graded the
+rubric tasks. It says so too when no model was involved.
 
 | Part                  | What it answers                                                                                  |
 |-----------------------|--------------------------------------------------------------------------------------------------|
@@ -359,6 +362,38 @@ Write what a run taught into `targets/my-server/skills/` and the "Known" section
 the policy: working calls, traps, limits. The next run and the agents that use the
 server start from there.
 
+#### Without an API key: an agent harness
+
+A coding agent's command line (Claude Code, Codex and others) can do both stages on
+its own model and sign-in. The examiner then calls no model and needs no key. What
+the harness sees goes to the harness's model provider, so the policy has to name it:
+
+```json
+"llm": { "mode": "results", "harnesses": ["claude", "codex"] }
+```
+
+```
+./mcp-examiner review my-server --harness claude
+./mcp-examiner eval my-server --harness claude --runs 3
+```
+
+Both commands start the harness themselves, headless, in a new empty directory.
+`--model` names the harness's model; for `claude` it is `sonnet` when not given.
+`claude` and `codex` are built in.
+
+- For `review` the harness fills in the worksheet and the judgements are taken back.
+- For `eval` each task gets a fresh run whose only tools come from an MCP server of
+  the examiner (`./mcp-examiner serve`). It lists the tools the policy allows, sends
+  each call through the gate and records the run; the harness reads its task from
+  it and hands its answer back to it.
+- Another harness: `eval --harness NAME --plan` prints what to start it with, and
+  `review --worksheet --harness NAME` writes the worksheet for it. The skills under
+  [skills/](skills/) say how to do either by hand.
+
+A run through a harness is shaped by the harness: its system prompt, its own way of
+finding tools. The record names the harness. Token counts are not known. A task
+graded by a rubric is judged by a second, fresh run of the same harness with no tools.
+
 ## What each command sends
 
 | Command                                       | To the server                                         | To a model                               |
@@ -370,6 +405,8 @@ server start from there.
 | `review --worksheet`                          | nothing                                               | nothing                                  |
 | `review`                                      | nothing                                               | the tool listing                         |
 | `eval`                                        | tool calls a model chooses, if the policy allows them | the listing, the skills and tool results |
+| `review --harness`                            | nothing                                               | by the harness: the tool listing         |
+| `eval --harness`                              | tool calls the harness chooses, if the policy allows  | by the harness: the same as `eval`       |
 
 Run `./mcp-examiner` with no arguments for every command and option.
 

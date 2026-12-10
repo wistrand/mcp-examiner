@@ -49,6 +49,7 @@ Parsing and defaults are in the `Policy` constructor; that code is authoritative
 | `llm.headers`                                       | object: header name to value                       | empty              | extra headers on every model request; `"$env:NAME"` reads a variable                                                  |
 | `llm.params`                                        | object: body field to value                        | empty              | extra fields on every model request body; `--param` wins for a run                                                    |
 | `llm.max_tokens_per_run`                            | integer                                            | see code           | a run stops when it is spent                                                                                          |
+| `llm.harnesses`                                     | list of harness names                              | empty              | the agent harnesses that may drive a model stage; none when absent                                                    |
 | `output.dir`                                        | path                                               | `out/<id>/`        | where this target's output goes; `--out` and `MCPE_OUT` win                                                           |
 | `output.snapshots`, `output.data`, `output.reports` | path                                               | the key's name     | the three parts, relative to the output directory or absolute                                                         |
 
@@ -109,6 +110,16 @@ the same reason `llm.api_key_env`, and a header read from the environment,
 require `llm.base_url`: without the pin the key would follow
 `MCPE_LLM_BASE_URL` or the default endpoint. The policy holds the name, never
 the key.
+
+`llm.harnesses` names the agent harnesses (a coding agent's command line) that
+may do a model stage on their own model: fill in the review worksheet, or solve
+eval tasks through `serve`. `harness.permit` in `src/harness.ts` checks the name
+and `llm.mode` before anything is shown. The key accepts the harness together
+with whatever model provider it is set up for; the examiner does not ask where
+the harness sends its requests, and `llm.base_url` does not apply to it. The
+name is what the caller passes as `--harness`. Nothing can verify it, so the key
+states an intent, as `readOnlyHint` does. It is independent of the endpoint
+keys: a target can allow a model endpoint, harnesses, both or neither.
 
 `llm.max_tokens_per_run` caps the whole run, over every model client it makes
 (an eval with a judge has two). Like the limits under `calls`, it must be a

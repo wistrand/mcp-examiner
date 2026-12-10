@@ -84,7 +84,10 @@ function answerOf(text: string): string {
   return (m ? m[1]! : text).trim();
 }
 
-async function grade(task: Task, answer: string, s: Session, judge: Llm | null): Promise<{ passed: boolean | null; grader: string; detail?: string }> {
+/** What grades a rubric: a model client, or a harness asked the same question. */
+export type Judge = { model: string; json(system: string, user: string): Promise<Json> };
+
+export async function grade(task: Task, answer: string, s: Session, judge: Judge | null): Promise<{ passed: boolean | null; grader: string; detail?: string }> {
   const a = task.answer;
   if (!a) return { passed: null, grader: "none" };
   const has = (v: Json) => answer.toLowerCase().includes(String(v).toLowerCase());
@@ -262,9 +265,11 @@ export function summary(runs: Json[]): Json {
     runs_with_tool_errors: runs.filter((r) => r.tool_errors > 0).length,
     declined: runs.filter((r) => r.outcome === "declined").length,
     served_by_other_model: runs.filter((r) => r.served_by && r.served_by !== r.model).length,
-    tokens: runs.reduce((n, r) => n + r.input_tokens + r.output_tokens, 0),
+    tokens: runs.reduce((n, r) => n + (r.input_tokens ?? 0) + (r.output_tokens ?? 0), 0),
+    runs_without_token_counts: runs.filter((r) => r.input_tokens === null).length,
     cached_input_tokens: runs.reduce((n, r) => n + (r.cached_input_tokens ?? 0), 0),
     tools_modes: [...new Set(runs.map((r) => r.tools_mode ?? "all"))],
+    harnesses: [...new Set(runs.map((r) => r.harness).filter(Boolean))],
     searches: runs.reduce((n, r) => n + (r.searches?.length ?? 0), 0),
     search_found_expected_rate: rate(runs.filter((r) => r.expected_tool_loaded !== null && r.expected_tool_loaded !== undefined && r.outcome !== "model_error"), (r) => r.expected_tool_loaded === true),
   };

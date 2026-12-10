@@ -20,7 +20,7 @@
     "store_results": "full",
     "redact_tools": ["whoami"]
   },
-  "llm": { "mode": "results", "max_tokens_per_run": 300000 }
+  "llm": { "mode": "results", "max_tokens_per_run": 300000, "harnesses": ["claude", "codex"] }
 }
 ---
 
@@ -56,6 +56,8 @@ examiner on. It keeps ten made-up notes in memory and forgets everything on exit
 ## Models
 
 - Tool results may be sent to a model: nothing here is real.
+- `llm.harnesses` names `claude` and `codex`, so either can try the model stages
+  on this server with no model key. See `skills/` at the repository root.
 
 ## Known
 

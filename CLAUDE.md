@@ -24,12 +24,14 @@ output is under `out/`, which git ignores as a whole.
 | `src/llm.ts`               | OpenAI-compatible chat completions by `fetch`                                 |
 | `src/review.ts`            | model review of the listing, worksheet mode                                   |
 | `src/evals.ts`             | agent loop over gated tools, graders                                          |
+| `src/harness.ts`           | model stages by an agent harness: `permit`, `plan`, `serve` (gated proxy)     |
 | `src/rules.ts`             | `EXPLAIN`: per rule id a title, why it matters, what to change                |
 | `src/style.ts`             | a target's `style.md`: generic checks driven by its rules                     |
 | `src/report.ts`            | `collect` recomputes all findings; `stages`, `steps`; `build` writes the HTML |
 | `src/schema.ts`            | JSON Schema subset: resolve, synthesize arguments, validate                   |
 | `src/records.ts`           | `Finding`, JSON and JSONL files, shape, redact, scrub                         |
 | `examples/stub-server.ts`  | MCP server with planted defects; target `stub`                                |
+| `skills/`                  | Agent Skills for a harness that drives the review or the eval                 |
 | `test/`                    | `node:test` files: the gate, redaction, outcome classes, the stub's findings  |
 | `targets/_template/`       | what `./mcp-examiner new <id>` copies                                         |
 | `targets/microsoft-learn/` | example target: a public server, no login, no tool call allowed               |
@@ -83,7 +85,9 @@ Node 26 runs the `.ts` files directly. There is no build and no runtime dependen
   key is an error, so a typo cannot open anything.
 - **`calls.deny` wins over everything**, including `calls.allow` and annotations.
 - **Never send to a model without checking `llm.mode`.** Construct `Llm` with the
-  mode the stage needs; it throws before the first request.
+  mode the stage needs; it throws before the first request. A stage driven by an
+  agent harness calls `harness.permit` first: the mode, and the harness named in
+  `llm.harnesses`.
 - **Tokens, API keys and OAuth state never enter the repository or a record.**
 - **Snapshots are immutable.** Each capture is a new file named by its local time.
   A stage of a date reads the newest snapshot up to the end of that date.

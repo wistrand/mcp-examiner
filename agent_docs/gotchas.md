@@ -74,6 +74,35 @@ goes wrong and what the code does about it.
   eval cost; `--estimate` shows it.
 - **Token usage can be missing** from a response. The budget then undercounts.
 
+## Agent harnesses
+
+Seen in another project that runs both harnesses headless, in 2026-08 and
+2026-09. Confirm against the installed version before leaning on a detail.
+
+- **Exit 0 is not a run.** A harness whose permission layer refuses every MCP
+  call spends its tokens, calls nothing and exits 0. Count the records `serve`
+  wrote, and read `tool_calls`.
+- **Start it outside every project.** Claude Code keeps per-project MCP state,
+  including servers disabled by name; a server given with `--mcp-config` can come
+  up with no tools from a directory inside such a project. An empty directory
+  also keeps the project's instruction files and `tasks.json` out of the run.
+- **Codex approves MCP tools one by one**, in the user's config. A headless run
+  that ignores the user's config has no approvals and refuses every call. Pass an
+  approval per tool on the command line; `eval --harness` prints the tool names.
+- **Codex starts an MCP server with only the environment it is given.** Without
+  `PATH` the launcher cannot find `node`; without `HOME` a stored login is not
+  found. `eval --harness` prints both as `env`.
+- **A value on a command line is public** through the process list. Never pass a
+  token that way; Codex takes its server's environment on the command line.
+- **Codex writes to its home even when told to ignore the user's config**: a trust
+  entry per directory. A private `CODEX_HOME` with `auth.json` linked into it
+  keeps the user's own file as it was.
+- **The harness inherits its user's settings.** A setting that turns on extended
+  thinking changed run time several fold in that project. Name the model on the
+  command line and record it with `--model`.
+- **A generated config names the launcher by absolute path.** A bare name depends
+  on the harness's `PATH`, and one found there can be another build.
+
 ## This tool
 
 - A stdio server is started with its working directory at the repository root and

@@ -57,6 +57,7 @@
 <tr><td><code>results</code></td><td>the listing and tool results, for <code>eval</code></td></tr>
 </table>
 <p><code>llm.base_url</code> pins the provider. A run stops when <code>llm.max_tokens_per_run</code> is spent. <code>--estimate</code> shows the size of a run and sends nothing.</p>
+<p><code>llm.harnesses</code> lists the agent harnesses that may do a model stage on their own model. It is empty by default, so none may. A harness reaches the target only through the examiner's own MCP server, which applies the same gate to every call.</p>
 
 <h2>Secrets</h2>
 <p>OAuth tokens are stored under <code>~/.config/mcp-examiner/</code>, outside the repository. A bearer token or a model key is read from an environment variable that the policy or the shell names. None of them enters the repository, a record or a report.</p>

@@ -9,6 +9,7 @@ import * as auth from "./auth.ts";
 import { PolicyDenied, Session, TransportError, classify, describe, payloadOf, resultOf } from "./client.ts";
 import * as conformance from "./conformance.ts";
 import * as evals from "./evals.ts";
+import * as harness from "./harness.ts";
 import * as lint from "./lint.ts";
 import { LlmError } from "./llm.ts";
 import * as monitor from "./monitor.ts";
@@ -59,6 +60,13 @@ Model-assisted (the policy's llm.mode must allow it; --model, MCPE_MODEL or the 
                                 --tools search (default): the model finds tools by a search; --tools all: every definition up front
                                 --param name=value adds a field to the model request (review and eval), as the policy's llm.params does
 
+Model-assisted through an agent harness (no model key here; the policy's llm.harnesses must name the harness)
+  review <target> --harness NAME                starts the harness (claude, codex) to judge the listing; --worksheet only writes the worksheet
+  eval <target> --harness NAME  starts the harness once per task, in an empty directory   [--runs N] [--only S] [--no-skills] [--model M]
+                                --model is the harness's model; claude runs on sonnet when none is given
+                                --plan starts nothing and prints what to start another harness with
+  serve <target> --task ID --harness NAME       the MCP server a harness run is given: gated tools, one run recorded  [--run N] [--model LABEL]
+
 Reporting
   findings <target>             every finding of the date as JSON lines        [--level L] [--severity S]
                                 --style prints the style violations instead
@@ -77,6 +85,7 @@ const { values: opt, positionals } = parseArgs({
     endpoint: { type: "string" }, date: { type: "string" }, out: { type: "string" }, only: { type: "string" }, retry: { type: "boolean" }, force: { type: "boolean" },
     max: { type: "string" }, interval: { type: "string" }, hours: { type: "string" }, polls: { type: "string" }, args: { type: "string" },
     model: { type: "string" }, "judge-model": { type: "string" }, runs: { type: "string" }, "no-skills": { type: "boolean" }, tools: { type: "string" }, param: { type: "string", multiple: true },
+    harness: { type: "string" }, task: { type: "string" }, run: { type: "string" }, plan: { type: "boolean" },
     local: { type: "boolean" }, worksheet: { type: "boolean" }, pairs: { type: "boolean" }, estimate: { type: "boolean" }, steps: { type: "string" }, "with-llm": { type: "boolean" }, list: { type: "boolean" },
     from: { type: "string" }, to: { type: "string" }, against: { type: "string" }, level: { type: "string" }, severity: { type: "string" }, style: { type: "boolean" },
     device: { type: "boolean" }, port: { type: "string" }, "no-browser": { type: "boolean" }, "new-client": { type: "boolean" }, help: { type: "boolean", short: "h" },
@@ -194,6 +203,18 @@ const STEPS: Step[] = [
   {
     name: "review", llm: true, run: async (t, endpoint) => {
       const snap = needSnapshot(t, endpoint);
+      if (opt.harness) harness.permit(t.policy, opt.harness, "metadata");
+      if (opt.harness && !opt.worksheet) {
+        // The harness judges on its own model: this writes the worksheet, starts the harness on a copy, and takes the judgements back.
+        const sheet = review.worksheet(t, snap, date);
+        const skill = fs.readFileSync(path.join(ROOT, "skills", "review-by-harness", "SKILL.md"), "utf8").replace(/^---[\s\S]*?---\s*/, "");
+        console.log(`worksheet -> ${rel(sheet)}\n${opt.harness} is judging ${snap.tools.length} tools; this takes a while and prints nothing until it ends.`);
+        const file = await harness.runReview(t, sheet, { harness: opt.harness, model: opt.model, instructions: skill });
+        console.log(`judgements -> ${rel(file)}`);
+        const odd = review.unknownSeverities(review.load(t, endpoint, date));
+        if (Object.keys(odd).length) console.log(`The reviewer used severities the worksheet does not define (${Object.entries(odd).map(([k, n]) => `${k}: ${n}`).join(", ")}). They are read as notes.`);
+        return printFindings(review.findings(t, snap, review.load(t, endpoint, date)));
+      }
       if (opt.worksheet) return console.log(`worksheet -> ${rel(review.worksheet(t, snap, date))}\nWrite judgements.json next to it, then build the report.`);
       if (opt.estimate) return console.log(JSON.stringify(review.estimate(t, snap), null, 2));
       const file = await review.run(t, snap, date, { model: opt.model, pairsOnly: opt.pairs });
@@ -203,6 +224,12 @@ const STEPS: Step[] = [
   },
   {
     name: "eval", llm: true, run: async (t, endpoint) => {
+      if (opt.harness) {
+        const o = { harness: opt.harness, endpoint, only: opt.only, launcher: path.join(ROOT, "mcp-examiner"), withSkills: !opt["no-skills"], tools: needSnapshot(t, endpoint).tools, runs: Number(opt.runs ?? 1), model: opt.model };
+        // --plan starts nothing: it prints what to start a harness with, one line per run. For a harness this cannot start itself.
+        if (opt.plan) return harness.plan(t, o).forEach((p) => console.log(JSON.stringify(p)));
+        return console.log(JSON.stringify(evals.summary(await harness.runEval(t, o)), null, 2));
+      }
       if (opt.estimate) return console.log(JSON.stringify(evals.estimate(t, needSnapshot(t, endpoint).tools, Number(opt.runs ?? 1)), null, 2));
       const runs = await evals.run(t, { endpoint, model: opt.model, judgeModel: opt["judge-model"], runs: Number(opt.runs ?? 1), only: opt.only, withSkills: !opt["no-skills"], tools: toolMode() });
       console.log(JSON.stringify(evals.summary(runs), null, 2));
@@ -276,7 +303,7 @@ async function main(): Promise<number> {
   switch (command) {
     case "policy": {
       const p = t.policy;
-      console.log(`${p.name} (${t.id})\n  calls.mode ${p.callMode}, ${p.allow.length} allow, ${p.deny.length} deny, at most ${p.maxCalls} calls a session\n  data: ${p.classification}, results stored as ${p.storeResults}, ${p.redactTools.length} redaction pattern(s)\n  llm.mode ${p.llmMode}, at most ${p.llmMaxTokens} tokens a run\n  skills: ${t.skills.map((s) => s.name).join(", ") || "(none)"}; ${t.fixtures().length} fixtures, ${t.tasks().length} tasks`);
+      console.log(`${p.name} (${t.id})\n  calls.mode ${p.callMode}, ${p.allow.length} allow, ${p.deny.length} deny, at most ${p.maxCalls} calls a session\n  data: ${p.classification}, results stored as ${p.storeResults}, ${p.redactTools.length} redaction pattern(s)\n  llm.mode ${p.llmMode}, at most ${p.llmMaxTokens} tokens a run; harnesses: ${p.llmHarnesses.join(", ") || "none"}\n  skills: ${t.skills.map((s) => s.name).join(", ") || "(none)"}; ${t.fixtures().length} fixtures, ${t.tasks().length} tasks`);
       const snap = snapshot.load(t, endpoint);
       if (!snap) console.log(`\nNo snapshot of ${endpoint} yet, so no gate decisions to show.`);
       else {
@@ -339,6 +366,9 @@ async function main(): Promise<number> {
       console.log(`-> ${rel(file)}${mode === "full" ? " (holds the full result)" : ""}`);
       return 0;
     }
+    case "serve":
+      await harness.serve(t, { endpoint, task: opt.task, harness: opt.harness, run: opt.run ? Number(opt.run) : undefined, model: opt.model, withSkills: !opt["no-skills"] });
+      return 0;
     case "findings": {
       const c = report.collect(t, endpoint, date);
       for (const f of opt.style ? c.violations : c.findings) {

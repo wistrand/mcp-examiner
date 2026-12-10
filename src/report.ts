@@ -145,6 +145,29 @@ export interface Stage {
 }
 
 /** Every stage in pipeline order, run or not. */
+/** Who gave a judgement, in words: "agent:claude/sonnet" and "harness:claude/sonnet" name a harness and its model, anything else a model reached through an endpoint. */
+export function who(source: string): string {
+  const m = /^(agent|harness|model):(.+)$/.exec(source);
+  if (!m) return `model ${source}, through a model endpoint`;
+  if (m[1] === "model") return `model ${m[2]}, through a model endpoint`;
+  const at = m[2]!.indexOf("/");
+  if (at > 0) return `harness ${m[2]!.slice(0, at)}, model ${m[2]!.slice(at + 1)}`;
+  return m[1] === "harness" ? `harness ${m[2]}, on its own default model` : `agent ${m[2]}`;
+}
+
+/** The models behind this report's judgements, one line per stage that used one. Empty when none did. */
+export function judges(c: Collected): string[] {
+  const out: string[] = [];
+  if (c.judgements) out.push(`Review: ${who(String(c.judgements.reviewer ?? "reviewer:unknown"))}`);
+  if (c.evals.length) {
+    const solvers = [...new Set(c.evals.map((r) => String(r.model)))].map(who);
+    const clients = [...new Set(c.evals.map((r) => r.harness_client).filter(Boolean).map((x: Json) => `${x.name} ${x.version}`))];
+    const graders = [...new Set(c.evals.map((r) => /^rubric \(model:(.+)\)$/.exec(String(r.grader))?.[1]).filter(Boolean) as string[])].map(who);
+    out.push(`Eval: ${solvers.join("; ")}${clients.length ? ` (${clients.join(", ")})` : ""}${graders.length ? `. Rubrics graded by ${graders.join("; ")}` : ""}`);
+  }
+  return out;
+}
+
 export function stages(c: Collected): Stage[] {
   const sv = smokeView(c.smoke);
   const tested = c.pagination.filter((r) => !r.left_out);
@@ -176,9 +199,9 @@ export function stages(c: Collected): Stage[] {
     row("monitor", "Monitor", "Polls tools/list over a period and records tools that change, vanish or come back.",
       c.polls ? "done" : "not run", c.polls ? `${c.polls} polls` : ""),
     row("review", "Review", "A model or a person reads the listing against a rubric. Nothing is sent to the server.",
-      c.judgements ? "done" : "not run", c.judgements ? `${c.judgements.tools?.length ?? 0} tools judged by ${c.judgements.reviewer}` : c.worksheet ? "worksheet written, not filled in" : ""),
+      c.judgements ? "done" : "not run", c.judgements ? `${c.judgements.tools?.length ?? 0} tools judged by ${who(String(c.judgements.reviewer ?? "reviewer:unknown"))}` : c.worksheet ? "worksheet written, not filled in" : ""),
     row("eval", "Eval", "A model solves the target's tasks with the tools, through the policy gate.",
-      c.evals.length ? "done" : "not run", c.evals.length ? `${c.evals.length} runs over ${new Set(c.evals.map((r) => r.task)).size} tasks` : ""),
+      c.evals.length ? "done" : "not run", c.evals.length ? `${c.evals.length} runs over ${new Set(c.evals.map((r) => r.task)).size} tasks by ${[...new Set(c.evals.map((r) => String(r.model)))].map(who).join("; ")}` : ""),
   ];
 }
 
@@ -581,22 +604,28 @@ ${tested.length ? `<details class=more><summary>Each tested tool</summary>${tabl
   stage("monitor", c.polls ? `<p>${plural(c.polls, "poll")} of tools/list.</p>` : notRun);
   if (c.judgements) {
     const j = c.judgements;
-    stage("review", `<p>Reviewer ${code(j.reviewer)} judged ${plural(j.tools?.length ?? 0, "tool")} of the snapshot of ${esc(j.snapshot)}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}. The reviewer also said what each tool does, which is checked against the policy gate.</p>
+    stage("review", `<p>Reviewer ${code(j.reviewer)} (${esc(who(String(j.reviewer ?? "reviewer:unknown")))}) judged ${plural(j.tools?.length ?? 0, "tool")} of the snapshot of ${esc(j.snapshot)}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}. The reviewer also said what each tool does, which is checked against the policy gate.</p>
 ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => t.effect).map(([k, v]) => [code(k), v]), "num")}`);
   } else stage("review", c.worksheet ? "<p class=dim>A worksheet was written and has no judgements yet. See <a href=\"#next\">what to do next</a>.</p>" : notRun);
   if (c.evals.length) {
     const s = evals.summary(c.evals);
     const r = (x: number | null) => (x === null ? "n/a" : `${Math.round(100 * x)}%`);
     stage("eval", table(["Measure", "Value"], [
-      ["Runs", `${s.runs} over ${s.tasks} tasks, model ${esc(s.models.join(", "))}`],
+      ["Runs", `${s.runs} over ${s.tasks} tasks`],
+      ["Who solved the tasks", esc(s.models.map(who).join("; "))],
+      ...((): Json[][] => {
+        const clients = [...new Set(c.evals.map((x) => x.harness_client).filter(Boolean).map((x: Json) => `${x.name} ${x.version}`))];
+        const graders = [...new Set(c.evals.map((x) => /^rubric \(model:(.+)\)$/.exec(String(x.grader))?.[1]).filter(Boolean) as string[])];
+        return [...(clients.length ? [["Harness, as it named itself to the server", esc(clients.join(", "))]] : []), ...(graders.length ? [["Who graded the rubric tasks", esc(graders.map(who).join("; "))]] : [])];
+      })(),
       ["Task success rate", `${r(s.task_success_rate)} of ${s.graded} graded runs`],
       ["Tool selection accuracy (first call)", `${r(s.tool_selection_accuracy)} of ${s.selection_graded} runs`],
       ["Mean tool calls per run", s.mean_tool_calls?.toFixed(1) ?? "n/a"],
       ["Runs with a tool error", s.runs_with_tool_errors], ["Runs that declined", s.declined],
       ["Runs served by another model than asked", s.served_by_other_model],
-      ["How the tools were offered", s.tools_modes.map((m: string) => (m === "search" ? "by a tool search" : "every definition up front")).join("; ")],
+      ["How the tools were offered", s.tools_modes.map((m: string) => (m === "search" ? "by a tool search" : m === "harness" ? `by an agent harness (${(s.harnesses ?? []).join(", ")}), in its own way` : "every definition up front")).join("; ")],
       ...(s.searches ? [["Searches", s.searches], ["Runs where a search loaded an expected tool", s.search_found_expected_rate === null ? "n/a" : r(s.search_found_expected_rate)]] : []),
-      ["Tokens", `${s.tokens.toLocaleString("en-US")}${s.cached_input_tokens ? `, ${s.cached_input_tokens.toLocaleString("en-US")} of the input from the cache` : ""}`],
+      ["Tokens", s.runs_without_token_counts === s.runs ? "not known: a harness does not report them here" : `${s.tokens.toLocaleString("en-US")}${s.cached_input_tokens ? `, ${s.cached_input_tokens.toLocaleString("en-US")} of the input from the cache` : ""}${s.runs_without_token_counts ? `; ${s.runs_without_token_counts} harness runs not counted` : ""}`],
     ]));
   } else stage("eval", notRun);
 
@@ -713,6 +742,7 @@ ${decisions.length ? table(["Gate decision", "Tools"], tally(decisions, ([ok, wh
 body{font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--fg);background:var(--page);margin:0}
 main{max-width:1120px;margin:0 auto;padding:0 1rem 3rem}
 header.page{max-width:1120px;margin:0 auto;padding:1.6rem 1rem .4rem}
+header.page p.judges{margin:.5rem 0 0;padding:.45rem .7rem;border-left:3px solid var(--link);background:var(--wash);border-radius:0 4px 4px 0}
 h1{font-size:1.7rem;margin:0 0 .2rem}h2{font-size:1.25rem;margin:0 0 .8rem}h3{font-size:1.02rem;margin:1.6rem 0 .3rem}h4{font-size:.82rem;margin:1rem 0 .3rem;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 a{color:var(--link)}p{margin:.4rem 0 .8rem}.dim{color:var(--dim)}.lead{font-size:1.05rem}
 code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;background:var(--wash);padding:.05rem .3rem;border-radius:3px}
@@ -785,7 +815,8 @@ document.querySelectorAll('a.tile[data-only]').forEach(a=>a.addEventListener('cl
 <style>${css}
 </style>
 <nav><div><a href="#top">Summary</a><a href="#next">What to do next</a><a href="#findings">Findings</a>${c.snap ? '<a href="#overlap">Tool overlap</a>' : ""}${c.style ? '<a href="#style">Style guide</a>' : ""}<a href="#stages">Each stage</a><a href="#policy">Policy</a>${c.snap ? '<a href="#tools">Every tool</a>' : ""}</div></nav>
-<header class=page><h1>${esc(p.name)}</h1><p class=dim>MCP server analysis · target ${code(target.id)} · endpoint ${code(endpoint)} · ${esc(date)}</p></header>
+<header class=page><h1>${esc(p.name)}</h1><p class=dim>MCP server analysis · target ${code(target.id)} · endpoint ${code(endpoint)} · ${esc(date)}</p>
+<p class=judges>${judges(c).length ? `<b>Model judgements in this report.</b> ${judges(c).map(esc).join(". ")}. Everything else is measured without a model.` : "<b>No model was involved in this report.</b> Every finding is measured."}</p></header>
 <main>
 ${sheets.join("\n")}
 </main>

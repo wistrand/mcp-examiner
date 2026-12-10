@@ -59,6 +59,19 @@ export function rubricFor(target: Target): Record<string, string> {
   return { ...RUBRIC, ...style.rubric(style.load(target)) };
 }
 
+/** The two severities a reviewer may give, and what tells them apart. Said to a model and written into the worksheet. */
+export const SEVERITIES = ["warning", "note"];
+const SEVERITY = `Severity is "warning" or "note" and nothing else. warning: an agent would likely call the tool wrongly, or pick the wrong tool, because of this. note: a gap that makes the tool harder to use and would seldom cause a wrong call.`;
+
+/** The severities in a judgements file that are neither of the two, with how often each occurs. They are read as notes. */
+export function unknownSeverities(judgements: Json): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const row of Array.isArray(judgements?.tools) ? judgements.tools : []) {
+    for (const f of Array.isArray(row.findings) ? row.findings : []) if (!SEVERITIES.includes(f.severity)) out[String(f.severity)] = (out[String(f.severity)] ?? 0) + 1;
+  }
+  return out;
+}
+
 const system = (rubric: Record<string, string>): string => `You review the tool listing of an MCP server for defects that would make an AI agent call a tool wrongly or pick the wrong tool.
 Judge only what the listing says. Do not guess how the server behaves. Report a defect only when you can quote the text that shows it, or name what is missing.
 
@@ -66,6 +79,7 @@ For every tool in TOOLS return:
 - "tool": its name, exactly as given
 - "effect": one of ${EFFECTS.join(", ")}. read: only returns data. write: creates, changes or deletes data on the server. external: sends, starts or reaches something outside the server (mail, compute, another system). unknown: the listing does not let you tell.
 - "findings": a list, empty when the tool is fine. Each has "rule" (one of the rule ids below), "severity" ("warning" or "note"), "message" (one sentence), "evidence" (a short quote from the listing, or what is missing).
+${SEVERITY}
 
 Rules:
 ${Object.entries(rubric).map(([id, text]) => `- ${id}: ${text}`).join("\n")}
@@ -85,6 +99,7 @@ export function worksheet(target: Target, snap: Snapshot, date: string): string 
   const file = path.join(dir(target, snap.endpoint, date), "worksheet.json");
   writeJson(file, {
     instructions: "Judge every tool against the rubric. Write judgements.json next to this file as {\"reviewer\": \"agent:<who>\", \"rules\": [the rubric rule ids you judged every tool against], \"tools\": [{\"tool\", \"effect\", \"findings\": [{\"rule\", \"severity\", \"message\", \"evidence\"}]}]}. Use only the rule ids of the rubric and the effects listed. Quote the listing as evidence.",
+    severity_instructions: SEVERITY,
     rubric: rubricFor(target), effects: EFFECTS, snapshot: snap.captured, server_instructions: snap.instructions ?? null,
     skills: target.skills.map((s) => ({ name: s.name, description: s.description })),
     tools: snap.tools.map((t) => ({ ...brief(t), gate: target.policy.decide(t) })),
