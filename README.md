@@ -197,6 +197,7 @@ The ways to reach a server:
 | over HTTP, a fixed bearer token | `"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }`                               |
 | over HTTP, a fixed header       | on the endpoint: `"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }`                             |
 | over HTTP, OAuth                | `"auth": { "method": "oauth" }`, then log in as below                                          |
+| OAuth, no client registration   | add `"client_id"` to `auth`: a client the server's owner set up, with its redirect address     |
 
 The policy names an environment variable, never the token or key itself; set the
 variable in the shell that runs `./mcp-examiner`. A header from `headers_env` can be combined

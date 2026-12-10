@@ -228,7 +228,7 @@ rule("annotations", (snap) => {
     if (h.readOnlyHint === true && actsByName(t.name ?? "")) {
       // An error when the name leads with the acting verb or with no verb at all; a warning when it leads with a reading or starting one.
       const firm = actsFirmly(t.name ?? "", snap.tools.map((x) => String(x.name ?? "")));
-      out.push(finding("annotation-readonly-contradicts-name", firm ? "error" : "warning", "static", `readOnlyHint is true and the name holds a verb that changes state${firm ? "" : ", after a first word that reads or only starts something, so it may be the object and not the action"}. Under calls.mode read-only this tool would be called. Heuristic on the name; read the description.`, t.name));
+      out.push(finding("annotation-readonly-contradicts-name", firm ? "error" : "warning", "static", `readOnlyHint is true and the name holds a verb that changes state${firm ? "" : ", after a leading word that reads or only starts something, so it may be the object and not the action"}. Under calls.mode read-only this tool would be called. Heuristic on the name; read the description.`, t.name));
     }
     if (h.readOnlyHint === true && h.destructiveHint === true) out.push(finding("annotation-contradiction", "warning", "static", "readOnlyHint and destructiveHint are both true.", t.name));
   }

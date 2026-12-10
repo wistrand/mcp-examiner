@@ -3,7 +3,8 @@
  *
  * OAuth follows the MCP authorization flow: the protected resource metadata (RFC 9728) named by the
  * endpoint's 401 gives the authorization server; its metadata (RFC 8414 or OpenID Connect discovery)
- * gives the endpoints; a public client is registered once (RFC 7591); login is the authorization
+ * gives the endpoints; a public client is registered once (RFC 7591), or the policy names one the
+ * server already knows (auth.client_id); login is the authorization
  * code grant with PKCE (RFC 7636) on a loopback redirect, or the device authorization grant
  * (RFC 8628). The resource parameter (RFC 8707) is sent when the metadata names a resource.
  *
@@ -117,7 +118,7 @@ export async function discover(mcpUrl: string): Promise<State> {
 }
 
 async function register(conf: State, redirectUri: string, clientName: string): Promise<State> {
-  if (!conf.registration_endpoint) throw new AuthError("the authorization server has no registration endpoint; dynamic client registration is needed");
+  if (!conf.registration_endpoint) throw new AuthError("the authorization server has no registration endpoint; name a client it already knows as auth.client_id in the policy");
   const r = await request(conf.registration_endpoint, {
     body: {
       client_name: clientName, redirect_uris: [redirectUri],
@@ -250,7 +251,8 @@ function openBrowser(url: string): void {
   } catch { /* the URL is printed as well */ }
 }
 
-async function loginBrowser(conf: State, state: State, scope: string, port: number, browser: boolean): Promise<State> {
+/** busy: what to do when the port cannot be listened on; it depends on where the port came from. */
+async function loginBrowser(conf: State, state: State, scope: string, port: number, browser: boolean, busy: string): Promise<State> {
   const verifier = crypto.randomBytes(48).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
   const nonce = crypto.randomBytes(18).toString("base64url");
@@ -274,7 +276,7 @@ async function loginBrowser(conf: State, state: State, scope: string, port: numb
     }, LOGIN_TIMEOUT_MS);
     server.on("error", (e) => {
       clearTimeout(timer);
-      reject(new AuthError(`cannot listen on 127.0.0.1:${port} (${e.message}); pass --port, which registers a new client`));
+      reject(new AuthError(`cannot listen on 127.0.0.1:${port} (${e.message}); ${busy}`));
     });
     server.listen(port, "127.0.0.1", () => {
       const params = new URLSearchParams({ response_type: "code", client_id: state.client_id, redirect_uri: state.redirect_uri, state: nonce, code_challenge: challenge, code_challenge_method: "S256" });
@@ -336,14 +338,20 @@ export async function login(target: Target, opts: { device?: boolean; port?: num
   if (policy.authMethod !== "oauth") throw new AuthError(`${target.id} uses auth.method ${policy.authMethod}; there is nothing to log in to`);
   const fixed = policy.redirectUri ? new URL(policy.redirectUri) : null;
   const port = fixed ? Number(fixed.port) : (opts.port ?? policy.callbackPort ?? DEFAULT_PORT);
+  if (fixed && opts.port !== undefined && opts.port !== port) throw new AuthError(`auth.redirect_uri in the policy sets port ${port}; --port cannot change it`);
+  if (policy.clientId && opts.newClient) throw new AuthError("the policy names the client (auth.client_id); --new-client registers one and does not apply");
+  const busy = fixed ? "the port is the one in auth.redirect_uri, so free it or change the policy and the client's registered address"
+    : policy.clientId ? "the port must be the one in the client's registered redirect address; free it, or set auth.callback_port to match another registered address"
+    : "pass --port, which registers a new client";
   const conf = await discover(policy.endpoint(login).url!);
   const redirectUri = policy.redirectUri ?? `http://127.0.0.1:${port}${CALLBACK_PATH}`;
   const old = load(target, login) ?? {};
   let state: State = { mcp_url: conf.mcp_url, issuer: conf.issuer, token_endpoint: conf.token_endpoint, resource: conf.resource };
-  const sameClient = old.client_id && old.issuer === conf.issuer && old.redirect_uri === redirectUri && old.client_name === policy.clientName;
+  // A client taken from the policy is not kept once the policy stops naming it.
+  const sameClient = old.client_id && !old.client_from_policy && old.issuer === conf.issuer && old.redirect_uri === redirectUri && old.client_name === policy.clientName;
   if (policy.clientId) {
     // A client the server's owner registered: a public client with PKCE, its redirect address fixed at registration.
-    Object.assign(state, { client_id: policy.clientId, client_secret: null, redirect_uri: redirectUri, client_name: policy.clientName });
+    Object.assign(state, { client_id: policy.clientId, client_secret: null, redirect_uri: redirectUri, client_name: policy.clientName, client_from_policy: true });
     console.log(`Using the client the policy names (auth.client_id); its registered redirect address must be ${redirectUri}.`);
   } else if (sameClient && !opts.newClient) {
     for (const k of ["client_id", "client_secret", "redirect_uri", "client_name"]) state[k] = old[k];
@@ -354,7 +362,7 @@ export async function login(target: Target, opts: { device?: boolean; port?: num
   const scope = (policy.endpoint(login).scopes ?? (policy.scopes.length ? policy.scopes : conf.scopes)).join(" ");
   state.scope = scope;
   await locked(target, login, async () => {
-    const doc = opts.device ? await loginDevice(conf, state, scope, opts.browser !== false) : await loginBrowser(conf, state, scope, port, opts.browser !== false);
+    const doc = opts.device ? await loginDevice(conf, state, scope, opts.browser !== false) : await loginBrowser(conf, state, scope, port, opts.browser !== false, busy);
     save(target, login, apply(state, doc));
   });
   console.log(`Logged in. Access token ${left(state)}; refresh token: ${state.refresh_token ? "yes" : "no"}.`);
@@ -380,7 +388,7 @@ export function status(target: Target, endpoint?: string): number {
   }
   console.log(`Logged in at ${state.issuer} for ${state.mcp_url}.`);
   console.log(`Access token ${left(state)}; refresh token: ${state.refresh_token ? "yes" : "no"}; scope: ${state.scope || "(none)"}.`);
-  console.log(`Registered as '${state.client_name}', redirect ${state.redirect_uri}.`);
+  console.log(`${state.client_from_policy ? "Client named by the policy (auth.client_id)" : `Registered as '${state.client_name}'`}, redirect ${state.redirect_uri}.`);
   console.log(`File: ${stateFile(target, login)}`);
   return 0;
 }

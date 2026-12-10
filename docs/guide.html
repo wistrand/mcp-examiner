@@ -59,6 +59,7 @@ What to do next (the report says why):
 <tr><td>over HTTP, a fixed bearer token</td><td><code>"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }</code></td></tr>
 <tr><td>over HTTP, a fixed header</td><td>on the endpoint: <code>"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }</code></td></tr>
 <tr><td>over HTTP, OAuth</td><td><code>"auth": { "method": "oauth" }</code>, then log in as below</td></tr>
+<tr><td>OAuth, no client registration</td><td>add <code>"client_id"</code> to <code>auth</code>: a client the server's owner set up, with its redirect address</td></tr>
 </table>
 <p>The policy names an environment variable, never the token or key itself; set the variable in the shell that runs <code>./mcp-examiner</code>. A header from <code>headers_env</code> can be combined with any <code>auth.method</code>. A stdio server gets a small environment; pass more with <code>"env"</code> on the endpoint. For OAuth, log in once:</p>
 <pre><code>./mcp-examiner auth my-server login</code></pre>

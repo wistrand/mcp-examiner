@@ -49,6 +49,15 @@ test("it is a warning when the name leads with a verb that reads or only starts 
   for (const name of ["trigger-resource-update", "run_operation", "get_update_status", "list_delete_candidates"]) assert.equal(severityOf(name), "warning", name);
 });
 
+test("a group name that three tools share is passed over before the first word is read", () => {
+  const within = (name: string, names: string[]) => lint.run({ tools: names.map(readOnly) } as Json).find((f) => f.rule === "annotation-readonly-contradicts-name" && f.tool === name)?.severity ?? null;
+  const group = ["notes_run_query", "notes_get_note", "notes_create_note", "notes_list_tags"];
+  assert.equal(within("notes_run_query", group), "warning");
+  assert.equal(within("notes_create_note", group), "error");
+  // Two tools are no group: the leading word stays the first word.
+  assert.equal(within("notes_run_query", group.slice(0, 2)), "error");
+});
+
 test("a read-only tool with a reading name raises nothing", () => {
   for (const name of ["get_note", "list_notes", "search"]) assert.equal(severityOf(name), null, name);
 });
