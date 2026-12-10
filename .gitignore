@@ -1,4 +1,5 @@
 node_modules/
+package-lock.json
 # Everything the examiner writes: snapshots, stage data, reports.
 out/
 # Targets kept out of the repository.

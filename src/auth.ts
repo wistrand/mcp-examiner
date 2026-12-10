@@ -257,7 +257,7 @@ async function loginBrowser(conf: State, state: State, scope: string, port: numb
   const got = await new Promise<Record<string, string>>((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
-      if (url.pathname !== CALLBACK_PATH) {
+      if (url.pathname !== new URL(state.redirect_uri).pathname) {
         res.writeHead(404).end();
         return;
       }
@@ -334,13 +334,18 @@ export async function login(target: Target, opts: { device?: boolean; port?: num
   const policy = target.policy;
   const login = policy.loginOf(opts.endpoint);
   if (policy.authMethod !== "oauth") throw new AuthError(`${target.id} uses auth.method ${policy.authMethod}; there is nothing to log in to`);
-  const port = opts.port ?? DEFAULT_PORT;
+  const fixed = policy.redirectUri ? new URL(policy.redirectUri) : null;
+  const port = fixed ? Number(fixed.port) : (opts.port ?? policy.callbackPort ?? DEFAULT_PORT);
   const conf = await discover(policy.endpoint(login).url!);
-  const redirectUri = `http://127.0.0.1:${port}${CALLBACK_PATH}`;
+  const redirectUri = policy.redirectUri ?? `http://127.0.0.1:${port}${CALLBACK_PATH}`;
   const old = load(target, login) ?? {};
   let state: State = { mcp_url: conf.mcp_url, issuer: conf.issuer, token_endpoint: conf.token_endpoint, resource: conf.resource };
   const sameClient = old.client_id && old.issuer === conf.issuer && old.redirect_uri === redirectUri && old.client_name === policy.clientName;
-  if (sameClient && !opts.newClient) {
+  if (policy.clientId) {
+    // A client the server's owner registered: a public client with PKCE, its redirect address fixed at registration.
+    Object.assign(state, { client_id: policy.clientId, client_secret: null, redirect_uri: redirectUri, client_name: policy.clientName });
+    console.log(`Using the client the policy names (auth.client_id); its registered redirect address must be ${redirectUri}.`);
+  } else if (sameClient && !opts.newClient) {
     for (const k of ["client_id", "client_secret", "redirect_uri", "client_name"]) state[k] = old[k];
   } else {
     state = { ...state, ...(await register(conf, redirectUri, policy.clientName)) };

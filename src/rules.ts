@@ -126,7 +126,7 @@ export const EXPLAIN: Record<string, Explanation> = {
   },
   "annotation-readonly-contradicts-name": {
     title: "Marked read-only, named like a write",
-    why: "Clients skip confirmation for a tool marked readOnlyHint, and this examiner's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name. It is an error when the name leads with a verb that changes data, or with no verb (delete_note, note_delete). It is a warning when the name leads with a verb that reads or only starts something (get_update_status, run_query, trigger_resource_update): there the acting word is often the object.",
+    why: "Clients skip confirmation for a tool marked readOnlyHint, and this examiner's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name. It is an error when the name leads with a verb that changes data, or with no verb (delete_note, note_delete). It is a warning when the name leads with a verb that reads or only starts something (get_update_status, run_query, trigger_resource_update): there the acting word is often the object. A leading group name that several tools share (notes_run_query) is passed over first.",
     fix: "Correct the annotation or the name.",
     use: "Read the description before any dynamic stage. If the tool changes anything, add it to `calls.deny`.",
   },

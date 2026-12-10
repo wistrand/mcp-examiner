@@ -42,12 +42,21 @@ const actsByName = (name: string): boolean => WRITE_NAME.test(tail(name)) || WRI
 // Verbs that say something is started, not that data changes: run_query and trigger_notification read as often as they write.
 const STARTS = new Set(["execute", "exec", "run", "start", "stop", "trigger", "invoke"]);
 const READS = new Set(["get", "list", "search", "find", "query", "lookup", "fetch", "read", "describe", "count", "check", "show"]);
+const words = (name: string): string[] => tail(name).replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[_.\-\/]+/).filter(Boolean);
+/** A leading word is a group name, not part of what the tool does, when this many tools start with it. */
+const GROUP_MIN = 3;
 /**
  * How sure the name is that the tool changes data. The first word decides when it is a verb: after "get" or
  * "trigger", a later "update" is most often the object (get_update_status, trigger-resource-update).
+ * Leading words that several tools of the listing share and that are no verb are a group name such as a product,
+ * joined with one underscore where a gateway would use two; they are passed over to reach the first word of the tool's own.
  */
-const actsFirmly = (name: string): boolean => {
-  const first = tail(name).replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[_.\-\/]+/).filter(Boolean)[0] ?? "";
+const actsFirmly = (name: string, all: string[] = []): boolean => {
+  const mine = words(name), others = all.map(words);
+  let at = 0;
+  while (at < mine.length - 1 && !STARTS.has(mine[at]!) && !READS.has(mine[at]!) && !WRITE_NAME.test(mine[at]!)
+    && others.filter((o) => o.length > at + 1 && mine.slice(0, at + 1).every((w, k) => o[k] === w)).length >= GROUP_MIN) at++;
+  const first = mine[at] ?? "";
   return !STARTS.has(first) && !READS.has(first);
 };
 
@@ -218,7 +227,7 @@ rule("annotations", (snap) => {
     if (!Object.keys(h).length) out.push(finding("annotations-missing", "note", "static", "The tool sends no annotations. By the specification's defaults a client must treat it as writing, destructive and open-world.", t.name));
     if (h.readOnlyHint === true && actsByName(t.name ?? "")) {
       // An error when the name leads with the acting verb or with no verb at all; a warning when it leads with a reading or starting one.
-      const firm = actsFirmly(t.name ?? "");
+      const firm = actsFirmly(t.name ?? "", snap.tools.map((x) => String(x.name ?? "")));
       out.push(finding("annotation-readonly-contradicts-name", firm ? "error" : "warning", "static", `readOnlyHint is true and the name holds a verb that changes state${firm ? "" : ", after a first word that reads or only starts something, so it may be the object and not the action"}. Under calls.mode read-only this tool would be called. Heuristic on the name; read the description.`, t.name));
     }
     if (h.readOnlyHint === true && h.destructiveHint === true) out.push(finding("annotation-contradiction", "warning", "static", "readOnlyHint and destructiveHint are both true.", t.name));

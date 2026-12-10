@@ -74,7 +74,7 @@ const KEYS: Record<string, string[]> = {
   "": ["schema", "id", "name", "protocol_version", "endpoints", "auth", "calls", "data", "llm", "output"],
   output: ["dir", "snapshots", "data", "reports"],
   endpoint: ["transport", "url", "command", "env", "headers_env", "login", "scopes"],
-  auth: ["method", "token_env", "client_name", "scopes", "endpoint"],
+  auth: ["method", "token_env", "client_name", "client_id", "callback_port", "redirect_uri", "scopes", "endpoint"],
   calls: ["mode", "allow", "deny", "operations", "max_calls", "min_interval_ms", "timeout_s"],
   operation: ["argument", "allow", "deny"],
   data: ["classification", "store_results", "redact_tools"],
@@ -127,6 +127,11 @@ export class Policy {
   authMethod: (typeof AUTH_METHODS)[number];
   tokenEnv: string | undefined;
   clientName: string;
+  /** A client the authorization server already knows, for one that registers none on request; null to register one. */
+  clientId: string | null;
+  /** The local port that client's redirect address names; null for the default. */
+  callbackPort: number | null;
+  redirectUri: string | null;
   scopes: string[];
   authEndpoint: string;
   callMode: (typeof CALL_MODES)[number];
@@ -192,6 +197,13 @@ export class Policy {
     this.authMethod = oneOf(auth.method ?? "none", AUTH_METHODS, "auth.method", file);
     this.tokenEnv = auth.token_env;
     this.clientName = auth.client_name ?? "mcp-examiner";
+    if (auth.client_id !== undefined && (typeof auth.client_id !== "string" || !/^[\w.:~-]{1,200}$/.test(auth.client_id))) throw new TargetError(`${file}: auth.client_id must be a client id as the authorization server gave it`);
+    if (auth.callback_port !== undefined && !(Number.isInteger(auth.callback_port) && auth.callback_port >= 1024 && auth.callback_port <= 65535)) throw new TargetError(`${file}: auth.callback_port must be a port from 1024 to 65535`);
+    this.clientId = auth.client_id ?? null;
+    this.callbackPort = auth.callback_port ?? null;
+    // The whole redirect address, for a registered client whose address is not http://127.0.0.1:<port>/callback. Loopback only.
+    if (auth.redirect_uri !== undefined && !(typeof auth.redirect_uri === "string" && /^http:\/\/(127\.0\.0\.1|localhost):\d{4,5}\/[\w\/.~-]*$/.test(auth.redirect_uri))) throw new TargetError(`${file}: auth.redirect_uri must be http://127.0.0.1:<port>/<path> or http://localhost:<port>/<path>`);
+    this.redirectUri = auth.redirect_uri ?? null;
     this.scopes = strings(auth.scopes, "auth.scopes", file);
     this.authEndpoint = auth.endpoint ?? Object.keys(this.endpoints)[0]!;
     if (this.authMethod === "bearer" && !this.tokenEnv) throw new TargetError(`${file}: auth.method bearer needs auth.token_env, the name of an environment variable`);
