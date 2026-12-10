@@ -12,8 +12,12 @@
 <h1>Guide</h1>
 <p class="lead">Try the bundled server, then analyse your own. Each step says what is sent to the server. Until step 4 no tool is called.</p>
 
-<h2>Requirements</h2>
-<p>Node 26 or later. Clone the repository and run <code>./mcp-examiner</code> from its root. <code>npm install</code> is needed only for <code>npm run typecheck</code>.</p>
+<h2>Install</h2>
+<p>Installing is cloning the repository. There is no package to install and nothing to build: Node runs the TypeScript sources directly.</p>
+<pre><code>git clone https://github.com/wistrand/mcp-examiner.git
+cd mcp-examiner
+./mcp-examiner</code></pre>
+<p>It needs Node 26 or later and git. <code>./mcp-examiner</code> with no arguments prints every command; all commands are run from the root of the clone. To update, <code>git pull</code>. <code>npm install</code> is needed only for <code>npm run typecheck</code>.</p>
 
 <h2>Try the bundled server</h2>
 <pre><code>./mcp-examiner run stub</code></pre>

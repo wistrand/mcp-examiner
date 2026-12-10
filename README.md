@@ -23,10 +23,19 @@ skills that hold what has been learned about it.
 - A snapshot of the tool listing each time one is captured, so that a later run can
   show what changed.
 
-## Requirements
+## Install
 
-Node 26 or later. There is no build step and no runtime dependency: Node runs the
-TypeScript sources directly.
+Installing is cloning the repository. There is no package to install and nothing
+to build: Node runs the TypeScript sources directly, with no runtime dependency.
+
+```
+git clone https://github.com/wistrand/mcp-examiner.git
+cd mcp-examiner
+./mcp-examiner
+```
+
+It needs Node 26 or later and git. `./mcp-examiner` with no arguments prints every
+command; all commands are run from the root of the clone. To update, `git pull`.
 
 `npm install` is needed only for `npm run typecheck`.
 
