@@ -9,11 +9,11 @@
 <body>
 <header class="site"><div><a class="name" href="index.html">mcp-examiner</a><nav><a href="index.html" aria-current=page>Overview</a><a href="guide.html">Guide</a><a href="report.html">The report</a><a href="safety.html">Policy and safety</a><a href="layout.html">Files and options</a><a href="https://github.com/wistrand/mcp-examiner">GitHub</a></nav></div></header>
 <main>
-<h1>Analyze any MCP server: listing, protocol, tools</h1>
-<p class="lead">mcp-examiner reads a server's tool listing, checks the protocol, calls the tools that are safe to call, repeats those calls with one mistake at a time, and writes one report that says what was found, why it matters and what to do next.</p>
+<h1>Analyse any MCP server</h1>
+<p class="lead">mcp-examiner reads a server's tool listing, checks the protocol, calls the tools that are safe to call and repeats those calls with one mistake at a time. Then it writes one report of what it found, why each finding matters and what to do next.</p>
 
 <h2 id="install">Install<a class="anchor" href="#install" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
-<p>Installing is cloning the repository. There is no package to install and nothing to build; it needs Node 26 or later.</p>
+<p>To install, clone the repository. There is no package to install and nothing to build; it needs Node 26 or later.</p>
 <pre><code>git clone https://github.com/wistrand/mcp-examiner.git
 cd mcp-examiner
 ./mcp-examiner run stub</code></pre>
@@ -33,14 +33,14 @@ cd mcp-examiner
 <tr><td>Eval</td><td>A model answers questions with the tools and the answers are graded.</td><td>tool calls a model chooses, gated</td><td>yes</td></tr>
 </table>
 
-<h2 id="what-makes-it-different">What makes it different<a class="anchor" href="#what-makes-it-different" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
+<h2 id="design-choices">Design choices<a class="anchor" href="#design-choices" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ul class="cards">
-<li><b>It knows no server</b><span>Everything about a server is data in a target directory: a policy and skills. The code is the same for every server.</span></li>
+<li><b>No server is built in</b><span>Everything about a server is data in a target directory: a policy and skills. The code is the same for every server.</span></li>
 <li><b>A policy decides every call</b><span>A new target allows nothing. Every message to the server passes one gate, and a deny pattern wins over everything.</span></li>
 <li><b>Measurements and opinions stay apart</b><span>A rule gives the same finding on the same listing. A model's judgement does not, so it is reported separately and names its source.</span></li>
 <li><b>The report says what to do</b><span>Each finding explains why it matters for the server's owner and for someone who only uses the server. The next steps come with commands.</span></li>
 <li><b>Results stay private</b><span>A report shows counts, shapes and scrubbed messages, never the content of a result. What is stored is set per target.</span></li>
-<li><b>Nothing to install</b><span>Node runs the TypeScript sources directly. There are no runtime dependencies.</span></li>
+<li><b>Every capture is kept</b><span>A snapshot of the listing is never overwritten, so a later run can show what a server added, removed or changed.</span></li>
 </ul>
 
 <h2 id="where-to-go">Where to go<a class="anchor" href="#where-to-go" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>

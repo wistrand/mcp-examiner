@@ -1,9 +1,9 @@
 # mcp-examiner
 
-Analyzes any MCP (Model Context Protocol) server: listing, protocol, tools. It reads
-the tool listing, checks the protocol, calls the tools that are safe to call, repeats
-those calls with one mistake at a time, and writes one HTML report that says what was
-found, why it matters and what to do next.
+mcp-examiner analyses any MCP (Model Context Protocol) server. It reads the tool
+listing, checks the protocol, calls the tools that are safe to call and repeats those
+calls with one mistake at a time. Then it writes one HTML report of what it found,
+why each finding matters and what to do next.
 
 Web site: [mcp-examiner.org](https://mcp-examiner.org), served from `docs/`.
 
@@ -25,7 +25,7 @@ skills that hold what has been learned about it.
 
 ## Install
 
-Installing is cloning the repository. There is no package to install and nothing
+To install, clone the repository. There is no package to install and nothing
 to build: Node runs the TypeScript sources directly, with no runtime dependency.
 
 ```
@@ -69,6 +69,11 @@ What to do next (the report says why):
   ...
 ```
 
+Open the report: the `== report` block names the file. The stub's policy and skills
+in `targets/stub/` are a worked example of everything described below.
+
+What each stage does:
+
 | Stage       | What happens                                                                                   |
 |-------------|------------------------------------------------------------------------------------------------|
 | snapshot    | asks the server for its tools, prompts and resources and stores the answer                     |
@@ -80,16 +85,10 @@ What to do next (the report says why):
 | style       | checks the listing and the results against the target's own `style.md`, if it has one          |
 | report      | recomputes all findings from the stored records and writes the HTML page                       |
 
-To hand a target and its results to someone else, see
-[Sharing a target and its results](#sharing-a-target-and-its-results).
-
-Open the report file the last line names. The stub's policy and skills in `targets/stub/`
-are a worked example of everything described below.
-
-Two more targets are bundled as examples of a real, public server that needs no
-login: `microsoft-learn` and `aws-knowledge`. Their policies allow no tool call, so
-only the stages that read the listing run. These are other people's services: keep
-it that way unless you have a reason, and read the policy first.
+Two more bundled targets, `microsoft-learn` and `aws-knowledge`, point at real public
+servers that need no login. Their policies allow no tool call, so only the stages
+that read the listing run. These are other people's services: keep it that way
+unless you have a reason, and read the policy first.
 
 ```
 ./mcp-examiner run microsoft-learn --steps snapshot,conformance,lint,report
@@ -97,23 +96,18 @@ it that way unless you have a reason, and read the policy first.
 
 `everything` is the MCP project's reference server, run over stdio with `npx`. It
 is a real server on your own machine, so its policy allows the read-only tools and
-every mechanical stage runs. The first command downloads the package from npm:
+every mechanical stage runs. The first run downloads the package from npm:
 
 ```
 ./mcp-examiner run everything
 ```
 
+To hand a target and its results to someone else, see
+[Sharing a target and its results](#sharing-a-target-and-its-results).
+
 ## Reading the report
 
-The page has up to eight parts, in this order. Under the title, one line names
-the model behind the judgements, with the harness when one drove it, or says none.
-The detail is in the stage table.
-
-The grade's score is 100 less the share of listed tools with an error or warning
-in any measured area (protocol, listing, behaviour). A tool counts once; notes and
-style violations take nothing. A measured error holds the grade at B. Each area
-has the same score for its own findings. What a model judged is scored beside the
-grade and is never part of it. `grade` in `src/report.ts` owns the numbers.
+The page has up to eight parts, in this order:
 
 | Part                  | What it answers                                                                                  |
 |-----------------------|--------------------------------------------------------------------------------------------------|
@@ -126,13 +120,27 @@ grade and is never part of it. `grade` in `src/report.ts` owns the numbers.
 | Policy in force       | What the examiner was allowed to do, and the gate's reason for every tool it did not call.       |
 | Every tool            | One row per tool: gate decision, smoke result, wrong calls accepted, links to its findings.      |
 
+Start with "What to do next". The `report` command prints the same steps on the
+console.
+
+Under the title, one line names the model behind the judgements, and the harness if
+one drove it. When no model was used, the line says so. The detail is in the stage
+table.
+
+The grade's score starts at 100 and loses the percentage of listed tools that have
+an error or warning in a measured area (protocol, listing, behaviour). A tool counts
+once, however many findings it has. Notes and style violations cost nothing. With a
+measured error the grade is no better than B. Each area also gets a score of its
+own, worked out the same way. What a model judged is scored beside the grade and is
+never part of it. The numbers are in `grade` in `src/report.ts`.
+
 Findings are grouped by how they were found: read from the listing, seen in the
 protocol, measured by calling tools, judged by a reviewer, or seen while a model used
 the tools. Judgements are opinions and are kept apart from measurements.
 
-In the table of stages, "none found" means the checks that stage made found
-nothing. It is not a pass of the server: a stage sees only what it checks, a stage
-marked "partly" left tools or checks out, and a stage that did not run knows
+In the table of stages, "none found" means that the checks of that stage found
+nothing. That does not mean the server passed: a stage sees only what it checks, a
+stage marked "partly" left tools or checks out, and a stage that did not run knows
 nothing. The snapshot only stores the listing and checks nothing itself.
 
 Severity means the same everywhere:
@@ -150,18 +158,20 @@ part and counted on their own card in the summary.
 "Tool overlap" sets two measures side by side, one row per tool. The measured one
 counts words: how close a tool's description and parameter names are to those of
 another tool. No model is used, and tools that do the same thing in other words are
-missed. The judged one is what a reviewer said after reading the listing (step 7);
-until a review has run, only the measured column is filled. A tool named by both is
-the strongest case. The review also asks the reviewer about each pair the count names,
-so a pair it sees no overlap in carries its reason: what tells the two tools apart, or that they are variants of one tool for another kind of object.
-`./mcp-examiner review my-server --pairs` asks only that and adds it to the judgements of the
-date.
+missed. The judged one is what a reviewer said after reading the listing (step 7
+below); until a review has run, only the measured column is filled. A tool named by
+both is the strongest case.
 
-Start with "What to do next". The `report` command prints the same steps on the
-console. The report shows counts, shapes and scrubbed messages, never the content of
-a tool result.
+The review also asks the reviewer about each pair the count names. When the reviewer
+sees no overlap in a pair, the report gives the reason: what tells the two tools
+apart, or that they are variants of one tool for another kind of object.
+`./mcp-examiner review my-server --pairs` asks only about those pairs and adds the
+answers to that day's judgements.
 
-## Analyzing your own server
+The report shows counts, shapes and scrubbed messages, never the content of a tool
+result.
+
+## Analysing your own server
 
 Each step says what is sent to the server. Until step 4 no tool is called.
 
@@ -197,7 +207,7 @@ The ways to reach a server:
 | over HTTP, a fixed bearer token | `"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }`                               |
 | over HTTP, a fixed header       | on the endpoint: `"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }`                             |
 | over HTTP, OAuth                | `"auth": { "method": "oauth" }`, then log in as below                                          |
-| OAuth, no client registration   | add `"client_id"` to `auth`: a client the server's owner set up, with its redirect address     |
+| over HTTP, OAuth, given client  | also `"client_id"` in `auth`, when the server registers no client itself; its owner has the id |
 
 The policy names an environment variable, never the token or key itself; set the
 variable in the shell that runs `./mcp-examiner`. A header from `headers_env` can be combined
@@ -285,6 +295,9 @@ fixture can save a value from its result for a later one:
 ] }
 ```
 
+The fixture format is in
+[agent_docs/design-target-skills.md](agent_docs/design-target-skills.md).
+
 Then call the ones that failed again and let the later stages use the new answers:
 
 ```
@@ -293,9 +306,6 @@ Then call the ones that failed again and let the later stages use the new answer
 ./mcp-examiner pagination my-server
 ./mcp-examiner report my-server
 ```
-
-The format is in
-[agent_docs/design-target-skills.md](agent_docs/design-target-skills.md).
 
 ### 7. Optional: have the listing judged, and let a model use the tools
 
@@ -339,54 +349,12 @@ name, never the key), `llm.model` is the model when the run names none, and
          "model": "<model id>", "headers": { "X-Gateway-Category": "safe" } }
 ```
 
-### 8. Optional: check your own style guide
-
-If the server's owner has rules for names, descriptions, arguments, results and
-vocabulary, write them into `targets/my-server/style.md`: a JSON block of rules
-and the guide as prose. Each rule names a generic check and gives it its data.
-
-```json
-{ "id": "name-length", "level": "must", "check": "tool-name-max", "max": 64,
-  "title": "The name is 64 characters or fewer", "why": "Model APIs refuse longer names." }
-```
-
-```
-./mcp-examiner style my-server
-```
-
-A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY after
-the rule. Violations are counted apart from errors, warnings and notes: a guide is a
-convention, and a tool name in another form breaks nothing by itself. The report gets
-a "Style guide" part with one row per rule: how it was checked and how many tools
-depart from it. `./mcp-examiner findings my-server --style` prints them. A rule can carry
-`"questionable"` with a sentence on why it, or its level, is in doubt; it is still
-checked, and the report marks it and counts its violations apart. Rules that need a
-reader are added to the review worksheet. `targets/stub/style.md` is an example, and
-the format is in
-[agent_docs/design-target-style.md](agent_docs/design-target-style.md).
-
-### 9. Keep it current
-
-Servers change their tools without notice.
-
-```
-./mcp-examiner snapshot my-server
-./mcp-examiner diff my-server
-./mcp-examiner monitor my-server --hours 1
-```
-
-A later snapshot lets `diff` show what was added, removed, renamed or
-changed. `monitor` polls the tool list for a while and records what moves.
-
-Write what a run taught into `targets/my-server/skills/` and the "Known" section of
-the policy: working calls, traps, limits. The next run and the agents that use the
-server start from there.
-
 #### Without an API key: an agent harness
 
-A coding agent's command line (Claude Code, Codex and others) can do both stages on
-its own model and sign-in. The examiner then calls no model and needs no key. What
-the harness sees goes to the harness's model provider, so the policy has to name it:
+A coding agent's command line (Claude Code, Codex and others) can do the review and
+the eval on its own model and sign-in. The examiner then calls no model and needs
+no key. What the harness sees goes to the harness's model provider, so the policy
+has to name it:
 
 ```json
 "llm": { "mode": "results", "harnesses": ["claude", "codex"] }
@@ -420,6 +388,50 @@ harness reads them. Claude Code is started with no built-in tool, so such text
 cannot make it read or write a file. Codex keeps its shell: its sandbox stops
 writes and the network, not reads. Weigh that before giving Codex a server you
 do not trust.
+
+### 8. Optional: check your own style guide
+
+If the server's owner has rules for names, descriptions, arguments, results and
+vocabulary, write them into `targets/my-server/style.md`: a JSON block of rules
+and the guide as prose. Each rule names a generic check and gives it its data.
+
+```json
+{ "id": "name-length", "level": "must", "check": "tool-name-max", "max": 64,
+  "title": "The name is 64 characters or fewer", "why": "Model APIs refuse longer names." }
+```
+
+```
+./mcp-examiner style my-server
+```
+
+A tool that departs from a rule is a style violation, marked MUST, SHOULD or MAY after
+the rule. Violations are counted apart from errors, warnings and notes: a guide is a
+convention, and a tool name in another form breaks nothing by itself. The report gets
+a "Style guide" part with one row per rule: how it was checked and how many tools
+depart from it. `./mcp-examiner findings my-server --style` prints the violations.
+
+A rule can carry `"questionable"` with a sentence on why it, or its level, is in
+doubt. It is still checked, and the report marks it and counts its violations apart.
+Rules that need a reader are added to the review worksheet. `targets/stub/style.md` is an example, and
+the format is in
+[agent_docs/design-target-style.md](agent_docs/design-target-style.md).
+
+### 9. Keep it current
+
+Servers change their tools without notice.
+
+```
+./mcp-examiner snapshot my-server
+./mcp-examiner diff my-server
+./mcp-examiner monitor my-server --hours 1
+```
+
+A later snapshot lets `diff` show what was added, removed, renamed or
+changed. `monitor` polls the tool list for a while and records what moves.
+
+Write what a run taught into `targets/my-server/skills/` and the "Known" section of
+the policy: working calls, traps, limits. The next run and the agents that use the
+server start from there.
 
 ## With a coding agent
 
@@ -553,7 +565,7 @@ Run `./mcp-examiner` with no arguments for every command and option.
 | `out/<id>/snapshots/<endpoint>.<time>.json` | the listing as captured; never overwritten                                    |
 | `out/<id>/data/<date>/<stage>/`             | stage records                                                                 |
 | `out/<id>/reports/<endpoint>.<time>.html`   | a report per build                                                            |
-| `out/<id>/packs/<id>.<date>.<time>.zip`     | a pack per `pack`: the target and its newest results, for another clone       |
+| `out/<id>/packs/<id>.<date>.<time>.zip`     | one zip per `pack` run: the target and its newest results, for another clone  |
 | `~/.config/mcp-examiner/`                   | OAuth tokens, outside the repository                                          |
 
 Everything the examiner writes about a target is under `out/<id>/`. Snapshots and

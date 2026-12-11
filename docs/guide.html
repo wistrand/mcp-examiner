@@ -13,7 +13,7 @@
 <p class="lead">Try the bundled server, then analyse your own. Each step says what is sent to the server. Until step 4 no tool is called.</p>
 
 <h2 id="install">Install<a class="anchor" href="#install" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
-<p>Installing is cloning the repository. There is no package to install and nothing to build: Node runs the TypeScript sources directly.</p>
+<p>To install, clone the repository. There is no package to install and nothing to build: Node runs the TypeScript sources directly.</p>
 <pre><code>git clone https://github.com/wistrand/mcp-examiner.git
 cd mcp-examiner
 ./mcp-examiner</code></pre>
@@ -36,17 +36,17 @@ What to do next (the report says why):
   1. Read the 2 errors first
   ...</code></pre>
 <p>Open the report in a browser. The policy and skills in <code>targets/stub/</code> are a worked example of everything below.</p>
-<p>To hand a target and its results to someone else, see <a href="#pack">Sharing a target and its results</a>.</p>
 <p>Each target has a brief <code>README.md</code> that says what it is and how to run it.</p>
 <p>Two more bundled targets, <code>microsoft-learn</code> and <code>aws-knowledge</code>, point at real public servers that need no login. Their policies allow no tool call, so only the stages that read the listing run: <code>./mcp-examiner run microsoft-learn --steps snapshot,conformance,lint,report</code>.</p>
-<p><code>everything</code> is the MCP project's reference server, started over stdio with <code>npx</code>. It runs on your own machine, so its policy allows the read-only tools and every mechanical stage runs: <code>./mcp-examiner run everything</code>. The first command downloads the package from npm.</p>
+<p><code>everything</code> is the MCP project's reference server, started over stdio with <code>npx</code>. It runs on your own machine, so its policy allows the read-only tools and every mechanical stage runs: <code>./mcp-examiner run everything</code>. The first run downloads the package from npm.</p>
+<p>To hand a target and its results to someone else, see <a href="#pack">Sharing a target and its results</a>.</p>
 
 <h2 id="your-own-server">Your own server<a class="anchor" href="#your-own-server" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a></h2>
 <ol class="steps">
 <li id="step-1"><b>Create the target</b><a class="anchor" href="#step-1" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <pre><code>./mcp-examiner new my-server</code></pre>
-<p>For a server whose name, endpoints or tool listing should not be committed, add <code>--local</code>: the target then lives in <code>targets-local/</code>, which git ignores. Output under <code>out/</code> is never committed, for any target.</p>
-<p>This creates <code>targets/my-server/</code> from a template. Its policy allows nothing: no tool calls, only the shape of results stored, nothing sent to a model.</p></li>
+<p>This creates <code>targets/my-server/</code> from a template. Its policy allows nothing: no tool calls, only the shape of results stored, nothing sent to a model.</p>
+<p>For a server whose name, endpoints or tool listing should not be committed, add <code>--local</code>: the target then lives in <code>targets-local/</code>, which git ignores. Output under <code>out/</code> is never committed, for any target.</p></li>
 
 <li id="step-2"><b>Point it at the server</b><a class="anchor" href="#step-2" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
 <p>Edit the block at the top of <code>targets/my-server/policy.md</code>:</p>
@@ -59,7 +59,7 @@ What to do next (the report says why):
 <tr><td>over HTTP, a fixed bearer token</td><td><code>"auth": { "method": "bearer", "token_env": "MY_SERVER_TOKEN" }</code></td></tr>
 <tr><td>over HTTP, a fixed header</td><td>on the endpoint: <code>"headers_env": { "X-Api-Key": "MY_SERVER_KEY" }</code></td></tr>
 <tr><td>over HTTP, OAuth</td><td><code>"auth": { "method": "oauth" }</code>, then log in as below</td></tr>
-<tr><td>OAuth, no client registration</td><td>add <code>"client_id"</code> to <code>auth</code>: a client the server's owner set up, with its redirect address</td></tr>
+<tr><td>over HTTP, OAuth, given client</td><td>also <code>"client_id"</code> in <code>auth</code>, when the server registers no client itself; its owner has the id</td></tr>
 </table>
 <p>The policy names an environment variable, never the token or key itself; set the variable in the shell that runs <code>./mcp-examiner</code>. A header from <code>headers_env</code> can be combined with any <code>auth.method</code>. A stdio server gets a small environment; pass more with <code>"env"</code> on the endpoint. For OAuth, log in once:</p>
 <pre><code>./mcp-examiner auth my-server login</code></pre>
@@ -104,10 +104,11 @@ What to do next (the report says why):
 <p>In <code>eval</code> the model finds tools as a client with a large catalogue does: it sees each name and the first sentence of the description, and loads full definitions with a search. <code>--tools all</code> sends every definition with every request instead.</p>
 <p>A target can carry its own model settings in the policy: <code>llm.base_url</code> pins the endpoint, <code>llm.api_key_env</code> names the environment variable that holds its key (the name, never the key), <code>llm.model</code> is the model when the run names none, and <code>llm.headers</code> adds headers a gateway asks for.</p>
 
-<p><b>Without an API key.</b> A coding agent's command line (Claude Code, Codex and others) can do both stages on its own model. The policy names the harnesses it accepts: <code>"llm": { "mode": "results", "harnesses": ["claude", "codex"] }</code>. What the harness sees goes to the harness's model provider.</p>
+<p><b>Without an API key.</b> A coding agent's command line (Claude Code, Codex and others) can do the review and the eval on its own model. The policy names the harnesses it accepts: <code>"llm": { "mode": "results", "harnesses": ["claude", "codex"] }</code>. What the harness sees goes to the harness's model provider.</p>
 <pre><code>./mcp-examiner review my-server --harness claude
 ./mcp-examiner eval my-server --harness claude --runs 3</code></pre>
-<p>Both commands start the harness themselves, headless, in a new empty directory; <code>--model</code> names its model (<code>sonnet</code> for <code>claude</code> when not given). For the review the harness answers the same batches a model endpoint would, one fresh run per batch with no tools. For the eval each task gets a fresh run whose only tools come from an MCP server of the examiner, which sends every call through the policy gate and records the run. <code>claude</code> and <code>codex</code> are built in; for another harness, <code>--plan</code> prints what to start it with.</p>
+<p>Both commands start the harness themselves, headless, in a new empty directory; <code>--model</code> names its model (<code>sonnet</code> for <code>claude</code> when not given). <code>claude</code> and <code>codex</code> are built in; for another harness, <code>--plan</code> prints what to start it with.</p>
+<p>For the review the harness answers the same batches a model endpoint would, one fresh run per batch with no tools. For the eval each task gets a fresh run whose only tools come from an MCP server of the examiner, which sends every call through the policy gate and records the run.</p>
 </li>
 
 <li id="step-8"><b>Optional: check your own style guide</b><a class="anchor" href="#step-8" title="Copy link" aria-label="Copy the link to this section"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M6.8 9.2a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2L8 3.8M9.2 6.8a3 3 0 0 0-4.2 0L2.8 9a3 3 0 0 0 4.2 4.2L8 12.2"/></svg></a>
