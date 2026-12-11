@@ -156,9 +156,9 @@ export function findings(rows: Json[]): Finding[] {
       const over = [[SMALL, r.small_count], [BIGGER, r.bigger_count]].filter(([asked, got]) => got > asked).map(([asked, got]) => `a page size of ${asked} returned ${got} items`);
       out.push(finding("pagination-size-ignored", "warning", "dynamic", `${(over.join(", and ") || "A page came back longer than asked").replace(/^a/, "A")}.`, r.tool));
     }
-    if (r.says_more === "nothing" && r.small_count === SMALL && r.bigger_count > SMALL) out.push(finding("pagination-silent-truncation", "warning", "dynamic", "A cut-off page carries neither a next marker nor a total, so a full page cannot be told from the whole list.", r.tool));
+    if (r.says_more === "nothing" && r.small_count === SMALL && r.bigger_count > SMALL) out.push(finding("pagination-silent-truncation", "warning", "dynamic", "A cut-off page carries neither a next marker nor a total.", r.tool));
     if (["repeats the first page", "overlaps the first page"].includes(r.next_page)) out.push(finding("pagination-continuation-broken", "error", "dynamic", `Asking for the second page ${r.next_page}.`, r.tool));
-    if (r.continue_parameter === null && r.says_more !== "nothing") out.push(finding("pagination-no-continuation", "note", "dynamic", "The answer says more exists and the tool has no parameter to continue with; the size is a cap.", r.tool));
+    if (r.continue_parameter === null && r.says_more !== "nothing") out.push(finding("pagination-no-continuation", "note", "dynamic", "The answer says more exists and the tool has no parameter to continue with.", r.tool));
     if (String(r.over_result ?? "").startsWith("returned fewer without")) out.push(finding("pagination-oversize-cut-silently", "note", "dynamic", `A request for ${r.over_asked} items was cut down without a word.`, r.tool));
     if (r.over_result === "returned all it asked for" && (r.over_bytes ?? 0) > 1024 * 1024) out.push(finding("pagination-oversize-unbounded", "warning", "dynamic", `A request for ${r.over_asked} items returned ${Math.round(r.over_bytes / 1024)} KB.`, r.tool));
   }

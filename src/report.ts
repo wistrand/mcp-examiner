@@ -326,7 +326,7 @@ export function steps(target: Target, c: Collected): Step[] {
   const policyFile = `${rel(target.dir)}/policy.md`;
   const out: Step[] = [];
   if (!c.snap) {
-    return [{ group: "Complete the analysis", title: "Capture the tool listing", text: "There is no snapshot yet, so there is nothing to analyse. The snapshot asks the server for its tools and stores the answer; no tool is called.", commands: [cmd("snapshot", "", false), cmd("lint", "", false), cmd("report", "", false)] }];
+    return [{ group: "Complete the analysis", title: "Capture the tool listing", text: "No snapshot yet. The snapshot asks the server for its tools and stores the answer; no tool is called.", commands: [cmd("snapshot", "", false), cmd("lint", "", false), cmd("report", "", false)] }];
   }
   const tools = c.snap.tools;
   const sv = smokeView(c.smoke);
@@ -344,15 +344,15 @@ export function steps(target: Target, c: Collected): Step[] {
   }
   if (errors.length) {
     out.push({ group: "Act on what was found", title: `Read the ${plural(errors.length, "error")} first`,
-      text: `${byRule(errors).slice(0, 4).map(([rule, list]) => `${ref(rule, "error")} (${list.length})`).join("; ")}${byRule(errors).length > 4 ? "; and others" : ""}. Each finding below says why it matters and what to do.`, commands: [] });
+      text: `${byRule(errors).slice(0, 4).map(([rule, list]) => `${ref(rule, "error")} (${list.length})`).join("; ")}${byRule(errors).length > 4 ? "; and others" : ""}.`, commands: [] });
   }
   if (c.diff && c.diff.added.length + c.diff.removed.length + c.diff.renamed.length + c.diff.changed.length > 0) {
     out.push({ group: "Act on what was found", title: `Look at what changed since ${c.previous}`,
-      text: "The listing differs from the previous snapshot. A changed description or annotation on a tool you already trust is worth reading.", commands: [cmd("diff", "", false)] });
+      text: "A changed description or annotation on a tool you already trust is worth reading.", commands: [cmd("diff", "", false)] });
   }
   if (warnings.length) {
     out.push({ group: "Act on what was found", title: `Then the ${plural(warnings.length, "warning")}, the most widespread first`,
-      text: `${byRule(warnings).slice(0, 3).map(([rule, list]) => `${ref(rule, "warning")} (${list.length})`).join("; ")}${byRule(warnings).length > 3 ? "; and others" : ""}. If you run the server, fix them at the source. If you only use it, write the way around each one into \`${rel(target.dir)}/skills/\`, so that agents and the next run know.`, commands: [] });
+      text: `${byRule(warnings).slice(0, 3).map(([rule, list]) => `${ref(rule, "warning")} (${list.length})`).join("; ")}${byRule(warnings).length > 3 ? "; and others" : ""}. If you run the server, fix them there. If you only use it, write the way around each into \`${rel(target.dir)}/skills/\`.`, commands: [] });
   }
 
   if (c.violations.length) {
@@ -360,7 +360,7 @@ export function steps(target: Target, c: Collected): Step[] {
       .sort((a, b) => Number(Boolean(QUESTIONABLE[a[0]])) - Number(Boolean(QUESTIONABLE[b[0]])) || REQUIREMENTS.indexOf(a[1]) - REQUIREMENTS.indexOf(b[1]) || b[2] - a[2]);
     const doubted = failing.filter(([rule]) => QUESTIONABLE[rule]).length;
     out.push({ group: "Act on what was found", title: `Go through the style guide: ${plural(failing.length, "rule")} ${failing.length === 1 ? "is" : "are"} not followed`,
-      text: `${failing.slice(0, 4).map(([rule, req, k]) => `${ref(rule, "style")} (${req.toUpperCase()}, ${plural(k, "tool")})`).join("; ")}${failing.length > 4 ? "; and others" : ""}. A violation says the listing departs from \`${rel(target.dir)}/style.md\`. It is not an error: decide per rule whether the server or the guide should change.${doubted ? ` ${doubted} of the ${failing.length} ${doubted === 1 ? "is" : "are"} marked questionable in the guide: settle ${doubted === 1 ? "that one" : "those"} in the guide before changing the server.` : ""}`, commands: [cmd("style")] });
+      text: `${failing.slice(0, 4).map(([rule, req, k]) => `${ref(rule, "style")} (${req.toUpperCase()}, ${plural(k, "tool")})`).join("; ")}${failing.length > 4 ? "; and others" : ""}. They depart from \`${rel(target.dir)}/style.md\` and are not errors: per rule, change the server or the guide.${doubted ? ` ${doubted} of the ${failing.length} ${doubted === 1 ? "is" : "are"} marked questionable: settle ${doubted === 1 ? "that one" : "those"} in the guide first.` : ""}`, commands: [cmd("style")] });
   }
 
   // ---- complete
@@ -371,7 +371,7 @@ export function steps(target: Target, c: Collected): Step[] {
   const paged = tools.some((t: Tool) => Object.keys(t.inputSchema?.properties ?? {}).some((k) => lint.SIZE_PARAM.test(k)));
   if (p.callMode === "none") {
     out.push({ group: "Complete the analysis", title: "Decide which tools may be called",
-      text: `The policy's \`calls.mode\` is \`none\`, so no tool has been called and the dynamic stages have nothing to show. List the tools with the first command and read the descriptions of those that could change something. Then, in \`${policyFile}\`, set \`calls.mode\` to \`read-only\` and add every tool that writes, sends or costs money to \`calls.deny\`. The second command runs the dynamic stages.`,
+      text: `\`calls.mode\` is \`none\`, so no tool has been called. Read the descriptions of the tools that could change something. In \`${policyFile}\`, set \`calls.mode\` to \`read-only\` and add every tool that writes, sends or costs money to \`calls.deny\`.`,
       commands: [cmd("policy", "", false), `./mcp-examiner run ${id} --steps smoke,negative,pagination,report${ep}`] });
   } else if (!c.smoke.length) {
     out.push({ group: "Complete the analysis", title: "Call the tools once (smoke test)",
@@ -380,18 +380,18 @@ export function steps(target: Target, c: Collected): Step[] {
     const open = p.callMode === "read-only" ? tools.filter((t) => !p.decide(t)[0] && !denied(t.name)).map((t) => t.name).sort() : [];
     if (open.length) {
       out.push({ group: "Complete the analysis", title: `Decide on ${plural(open.length, "tool")} with no read-only mark`,
-        text: `${some(open)} ${open.length === 1 ? "was" : "were"} not called: \`calls.mode\` is \`read-only\` and the server does not mark ${open.length === 1 ? "it" : "them"} readOnlyHint. Read the descriptions. In \`${policyFile}\`, add the ones that only read to \`calls.allow\` and the ones that act to \`calls.deny\`, then run the smoke test again.`,
+        text: `${some(open)} ${open.length === 1 ? "was" : "were"} not called: the server does not mark ${open.length === 1 ? "it" : "them"} readOnlyHint. In \`${policyFile}\`, add the ones that only read to \`calls.allow\` and the ones that act to \`calls.deny\`.`,
         commands: [cmd("policy", "", false), cmd("smoke")] });
     }
     const stuck = [...sv.guessed, ...sv.unreached].sort();
     if (stuck.length) {
       out.push({ group: "Complete the analysis", title: `Give ${plural(stuck.length, "tool")} arguments that work`,
-        text: `${some(stuck)} did not answer: the arguments were guessed from the schema, or waited for a value that an earlier call did not deliver. Nothing is known about their results, and the later stages leave them out. Add one working call for each to \`fixtures.json\` in \`${rel(target.dir)}/skills/\`. A fixture can take an identifier from an earlier result with \`save\`. A tool that cannot answer for this account at all is a gap to write into the skill. Then run these again; calls that already answered are kept.`,
+        text: `${some(stuck)} did not answer: the arguments were guessed from the schema, or a value from an earlier call was missing. The later stages leave them out. Add one working call for each to \`fixtures.json\` in \`${rel(target.dir)}/skills/\`; \`save\` takes an identifier from an earlier result. Calls that already answered are kept.`,
         commands: [cmd("smoke", " --retry"), cmd("negative"), ...(paged ? [cmd("pagination")] : [])] });
     }
     if (!c.negative.length && sv.answered.length) {
       out.push({ group: "Complete the analysis", title: "Send wrong calls on purpose (negative testing)",
-        text: "Takes each call that answered and repeats it with one mistake at a time: a required parameter left out, a number sent as text, a made-up identifier. Shows whether the server refuses a mistake, and whether its error tells a model what to correct.", commands: [cmd("negative")] });
+        text: "Repeats each call that answered with one mistake at a time. Shows whether the server refuses it, and whether the error says what to correct.", commands: [cmd("negative")] });
     }
     if (!c.pagination.length && paged && sv.answered.length) {
       out.push({ group: "Complete the analysis", title: "Test paging",
@@ -403,7 +403,7 @@ export function steps(target: Target, c: Collected): Step[] {
       text: `\`${rel(path.join(target.dataDir(c.date, ["review", c.endpoint], false), "worksheet.json"))}\` holds the listing and the rubric. Write \`judgements.json\` next to it, yourself or with a coding agent, then build the report again.`, commands: [rebuild] });
   } else if (!c.judgements) {
     out.push({ group: "Complete the analysis", title: "Have the listing read against the rubric (review)",
-      text: `Eight questions per tool that rules cannot answer: is the purpose clear, do tools overlap, are side effects stated. Nothing is sent to the server. With \`--worksheet\` nothing is sent to a model either: a person or a coding agent fills in the file. Sending the listing to a model ${p.llmMode === "off" ? "needs \`llm.mode\` \`metadata\` in the policy (it is \`off\`)" : `is allowed by the policy (\`llm.mode\` is \`${p.llmMode}\`)`}; \`--estimate\` shows the size first.${p.llmHarnesses.length ? ` With \`--harness\` an agent harness the policy names (${p.llmHarnesses.join(", ")}) reads it, with no model key.` : ""}`,
+      text: `Eight questions per tool that rules cannot answer. Nothing is sent to the server. A model ${p.llmMode === "off" ? "needs \`llm.mode\` \`metadata\` in the policy (it is \`off\`)" : `is allowed by the policy (\`llm.mode\` is \`${p.llmMode}\`)`}; \`--worksheet\` uses none.${p.llmHarnesses.length ? ` \`--harness\` needs no model key.` : ""}`,
       commands: [...(p.llmHarnesses.length && p.llmMode !== "off" ? [cmd("review", ` --harness ${p.llmHarnesses[0]}`)] : []), cmd("review", " --worksheet"), cmd("review", " --estimate")] });
   }
   if (!c.evals.length) {
@@ -411,8 +411,8 @@ export function steps(target: Target, c: Collected): Step[] {
     const needResults = p.llmMode === "results" ? "The policy allows it (\`llm.mode\` is \`results\`)" : `Needs \`llm.mode\` \`results\` in the policy (it is \`${p.llmMode}\`)`;
     out.push({ group: "Complete the analysis", title: "Let a model use the tools on real questions (eval)",
       text: tasks
-        ? `The target has ${plural(tasks, "task")}. A model solves them with the tools, through the policy gate, which shows whether the listing leads it to the right tool and the right answer. ${needResults}, and it needs a model key${p.llmHarnesses.length ? `, or one of the agent harnesses the policy names (${p.llmHarnesses.join(", ")}), which needs none` : ""}. Through a key it costs money: read the estimate first.`
-        : `Write questions with a known answer into \`tasks.json\` in \`${rel(target.dir)}/skills/\` first. A model then solves them with the tools, which shows whether the listing leads it to the right tool. ${needResults}.`,
+        ? `A model solves the target's ${plural(tasks, "task")} with the tools, through the policy gate. ${needResults}. It needs a model key${p.llmHarnesses.length ? `, or a harness the policy names (${p.llmHarnesses.join(", ")})` : ""}. A key costs money: read the estimate first.`
+        : `Write questions with a known answer into \`tasks.json\` in \`${rel(target.dir)}/skills/\` first. A model then solves them with the tools. ${needResults}.`,
       commands: tasks ? [...(p.llmHarnesses.length && p.llmMode === "results" ? [cmd("eval", ` --harness ${p.llmHarnesses[0]}`, false)] : []), cmd("eval", " --estimate", false)] : [] });
   }
 
@@ -420,12 +420,12 @@ export function steps(target: Target, c: Collected): Step[] {
   if (!c.previous || !c.polls) {
     out.push({ group: "Keep it current", title: c.previous ? "Watch the tool list" : "Capture again later",
       text: c.previous
-        ? "One listing is not the tool set: servers add, change and drop tools without notice. The monitor polls the list and records what moves."
-        : "This is the only snapshot. Servers change their tools without notice. A later snapshot lets `diff` show what changed, and `monitor` polls the list for a while and records what moves.",
+        ? "Servers add, change and drop tools without notice. The monitor polls the list and records what moves."
+        : "This is the only snapshot. A later one lets `diff` show what changed; `monitor` polls the list and records what moves.",
       commands: c.previous ? [`./mcp-examiner monitor ${id} --hours 1${ep}`] : [`./mcp-examiner snapshot ${id}${ep}`, `./mcp-examiner diff ${id}${ep}`, `./mcp-examiner monitor ${id} --hours 1${ep}`] });
   }
   out.push({ group: "Keep it current", title: "Write down what this run taught",
-    text: `Facts that the next run or an agent should not have to find again go into \`${rel(target.dir)}/skills/\` (how to call the tools, traps, working calls) and the Known section of \`${policyFile}\`. To hand the findings to the server's owner, export them as JSON lines.`,
+    text: `Working calls, traps and limits go into \`${rel(target.dir)}/skills/\` and the Known section of \`${policyFile}\`. The first command exports the findings as JSON lines, for the server's owner.`,
     commands: [cmd("findings", " --severity warning"), rebuild] });
   return out;
 }
@@ -454,7 +454,7 @@ function reqCounts(list: Finding[]): string {
     const of = list.filter((f) => f.requirement === r);
     const doubted = of.filter((f) => QUESTIONABLE[f.rule]).length;
     return [[r, of.length - doubted, false] as const, [r, doubted, true] as const];
-  }).filter(([, k]) => k).map(([r, k, q]) => `<span class=reqs>${reqMark(r)}${q ? "<span class=doubt>questionable</span>" : ""}${plural(k, "violation")}</span>`).join("");
+  }).filter(([, k]) => k).map(([r, k, q]) => `<span class=reqs>${reqMark(r)}${q ? "<span class=doubt>questionable</span>" : ""}${plural(k, "violation")}</span>`).join(" ");
 }
 /** The mark of a rule its own guide doubts. The reason is the tooltip here; the Style guide part prints it. */
 const doubtMark = (rule: string): string => (QUESTIONABLE[rule] ? `<span class=doubt title="${esc(QUESTIONABLE[rule].replace(/`/g, ""))}">questionable</span>` : "");
@@ -490,12 +490,14 @@ const NEG_OUTCOMES: [string, string][] = [
   ["rejected_named", "Refused, names the problem"], ["rejected_other", "Refused, names another parameter"], ["rejected_vague", "Refused, says nothing useful"],
   ["accepted_empty", "Accepted, empty success"], ["accepted", "Accepted, with data"], ["no_answer", "No answer"],
 ];
+/** A reviewer's verdict on a pair of tools that read alike, and what it means; the meaning is the hover text. */
+const VERDICTS: [string, string][] = [["overlap", "an agent could pick either"], ["variants", "the same operation for another kind of object: one tool with an argument would do"], ["distinct", "they do different things"], ["unclear", "the reviewer could not tell"]];
 const CHANNEL: Record<string, string> = { tool: "a result marked isError", protocol: "a JSON-RPC error", payload: "a failure inside a result not marked isError" };
 const LEVEL_INFO: Record<Level, [string, string]> = {
   static: ["The listing", "Read from the snapshot. Nothing was called."],
   conformance: ["The protocol", "Protocol methods were sent. No real tool was called."],
   dynamic: ["The tools, when called", "Measured by calling tools through the policy gate."],
-  "model-review": ["Judgements of the listing", "Opinions of a reviewer who read the listing, each with a quote. These are not measurements: another reviewer may disagree."],
+  "model-review": ["Judgements of the listing", "Opinions of a reviewer, each with a quote. Another reviewer may disagree."],
   eval: ["A model using the tools", "What a model did when it was given tasks and the tools."],
 };
 
@@ -522,6 +524,8 @@ export function build(target: Target, endpoint: string, date: string): { file: s
   };
   const tlink = (name: string | null): string => (name === null ? "<span class=dim>whole endpoint</span>" : toolIndex.has(name) ? `<a href="#t-${toolIndex.get(name)}">${code(name)}</a>` : code(name));
   const n = (s: Severity) => c.findings.filter((f) => f.severity === s).length;
+  /** A link to the part of the web site that explains a part of the report, so that the page itself stays short. */
+  const how = (anchor: string): string => ` <a href="${esc(HOME.replace(/\/+$/, ""))}/report.html#${anchor}">How to read this</a>`;
   const sheets: string[] = [];
   const sheet = (id: string, heading: string, body: string) => sheets.push(`<section class=sheet id="${id}"><h2>${esc(heading)}</h2>${body}</section>`);
 
@@ -551,7 +555,7 @@ export function build(target: Target, endpoint: string, date: string): { file: s
   const gradeBlock = `<div class=grade style="--c:var(--${tone(g.letter)})"><div class=letter title="${esc(gradeText(g))}">${g.letter ?? "–"}</div><div class=gtx>
 <p>${g.letter ? `<b>Grade ${g.letter}</b> · ${g.score} of 100 · ${esc(g.basis)}${g.held ? ` · held at ${HELD_AT} by ${plural(g.errors, "error")}` : ""}` : "<b>No grade</b> · nothing measured on this date"}</p>
 ${table(["Area", "Score", "Grade", "From", "In the grade"], g.areas.map((a) => [`<a href="#${a.id === "static" ? "static" : `s-${a.id === "dynamic" ? "smoke" : a.id === "model-review" ? "review" : a.id}`}">${esc(a.name)}</a>`, a.score ?? "–", a.letter ? `<b>${a.letter}</b>` : "–", esc(a.basis), a.counted ? (a.score === null ? "not run" : "yes") : "no, judged"]), "num")}
-<p class=dim title="${esc(`${GRADES.map(([min, l]) => `${l} from ${min}`).join(", ")}. A tool counts once. Notes and style violations take nothing.`)}">Score: 100 less the share of tools with a measured error or warning.</p>
+<p class=dim title="${esc(`${GRADES.map(([min, l]) => `${l} from ${min}`).join(", ")}. A tool counts once. Notes and style violations cost nothing.`)}">Score: 100 minus the percentage of tools with a measured error or warning.</p>
 </div></div>`;
   sheet("top", "Summary", `
 <p class=lead>${c.snap ? `${plural(tools.length, "tool")} listed by ${code(c.snap.server_info?.name ?? "an unnamed server")}, protocol ${esc(c.snap.protocol_version)}.` : "No snapshot of this endpoint yet."} ${ran} of ${st.length} stages ran. ${lead}</p>
@@ -566,9 +570,9 @@ ${tile("Stages that ran", ran, `of ${st.length}; point at a mark for its stage`,
 ${c.style ? tile("Style guide violations", c.violations.length, `${failingRules.length} of ${plural(checkedRules.length, "checked rule")} not followed${doubtedCount ? `; ${doubtedCount} on rules marked questionable` : "; counted apart"}`, { to: "style", ...(checkedRules.length ? { ring: [pct(failingRules.length, checkedRules.length), "dim"] as [number, string] } : {}) }) : ""}
 </div>
 <h3 id=ran>What ran</h3>
-${table(["Stage", "State", "What it does, and its command", "On this date", "Findings"], st.map((s) => [`<a href="#${stageAnchor(s.id)}"><b>${esc(s.name)}</b></a>`, stateMark(s.state), `${esc(s.does)}<code class=stagecmd>${esc(stageCmd(s.id))}</code>`, s.here ? esc(s.here) : "<span class=dim>–</span>", s.state === "not run" ? "<span class=dim>–</span>" : (s.id === "style" ? reqCounts(s.findings) : sevCounts(s.findings)) || `<span class=dim>${s.id === "snapshot" ? "listing stored for the other stages" : "none found"}</span>`]), "stages")}
-<p class=dim>Each row gives the command of its stage for this target, endpoint and date. The review and the eval carry the harness and model their records name. All mechanical stages in one go: <code>${esc(stageCmd("run"))}</code>. This page: <code>${esc(stageCmd("report"))}</code>.</p>
-<p class=dim>"None found" means the checks this stage made found nothing. It is not a pass of the server: a stage sees only what it checks, and a stage marked partly left tools or checks out. A stage that did not run has no findings, and nothing is known there yet. The snapshot only stores the listing; lint and the style guide check it.</p>`);
+${table(["Stage", "State", "On this date", "Findings", "Command"], st.map((s) => [`<a href="#${stageAnchor(s.id)}" title="${esc(s.does)}"><b>${esc(s.name)}</b></a>`, stateMark(s.state), s.here ? esc(s.here) : "<span class=dim>–</span>", s.state === "not run" ? "<span class=dim>–</span>" : (s.id === "style" ? reqCounts(s.findings) : sevCounts(s.findings)) || `<span class=dim>${s.id === "snapshot" ? "listing stored for the other stages" : "none found"}</span>`, `<code class=stagecmd>${stageCmd(s.id).split(" ").map((w) => `<span>${esc(w)}</span>`).join(" ")}</code>`]), "stages")}
+<p class=dim>All mechanical stages: <code>${esc(stageCmd("run"))}</code> · this page: <code>${esc(stageCmd("report"))}</code></p>
+<p class=dim>"None found": the checks of that stage found nothing. A stage sees only what it checks, and one marked partly left tools or checks out.${how("summary")}</p>`);
 
   // ---- next
   // A step's text names rules and tools; each becomes a link to its card or its row where the report has one.
@@ -581,7 +585,7 @@ ${table(["Stage", "State", "What it does, and its command", "On this date", "Fin
     number++;
     return `<li><b>${esc(s.title)}</b><p>${stepText(s.text)}</p>${s.commands.length ? `<pre class=cmd>${s.commands.map(esc).join("\n")}</pre>` : ""}</li>`;
   }).join("")}</ol>`).join("")}
-<p class=dim>Stage data is kept per day. ${date === TODAY ? `These commands add to this report while it is still ${esc(date)}. On a later day they start that day's data: add <code>--date ${esc(date)}</code> to keep adding here, or run <code>./mcp-examiner run ${esc(target.id)}</code> for a fresh report.` : `The commands carry <code>--date ${esc(date)}</code> so that they add to this report. For a fresh one, run <code>./mcp-examiner run ${esc(target.id)}</code>.`} Run <code>./mcp-examiner</code> alone for every command and option.</p>`);
+<p class=dim>${date === TODAY ? `These commands add to this report while it is still ${esc(date)}. Later, add <code>--date ${esc(date)}</code> to keep adding here.` : `The commands carry <code>--date ${esc(date)}</code> so that they add to this report.`} A fresh report: <code>./mcp-examiner run ${esc(target.id)}</code>.</p>`);
 
   // ---- findings
   const unexplained = new Set<string>();
@@ -622,7 +626,7 @@ ${table(["Stage", "State", "What it does, and its command", "On this date", "Fin
     return `<div class=level id="${level}"><h3>${esc(name)} <span class=levelcount>${levelRan[level] ? sevCounts(list) || "<span class=dim>no findings</span>" : "<span class=dim>not run</span>"}</span></h3><p class=dim>${esc(how)}</p>${body}</div>`;
   }).join("");
   sheet("findings", "Findings", `
-<p>One row per rule. Open a row for why it matters, what to do, and every tool it was seen on. A finding is one rule on one tool, or on the endpoint as a whole.</p>
+<p>One row per rule. Open a row for the reason, what to do and the tools it was seen on.</p>
 <div class=legend>
 <div>${sevMark("error")}<span>Broken or unsafe. Fix it, or keep agents away from it.</span></div>
 <div>${sevMark("warning")}<span>Likely to make an agent call wrongly or misread an answer.</span></div>
@@ -657,7 +661,7 @@ ${findingsHtml}`);
       ["Added", names(d.added)], ["Removed", names(d.removed)], ["Renamed", names(d.renamed.map((r: Json) => `${r.from} → ${r.to}`))], ["Changed", names(d.changed.map((x: Json) => `${x.tool} (${x.fields.join(", ")})`))],
       ["Server instructions", d.instructions_changed ? "changed" : "unchanged"],
     ]));
-  } else stage("diff", "<p class=dim>There is one snapshot of this endpoint, so there is nothing to compare yet.</p>");
+  } else stage("diff", "<p class=dim>One snapshot of this endpoint so far: nothing to compare.</p>");
   if (c.conformance) {
     const o = c.conformance.observations;
     stage("conformance", table(["Check", "Observed"], [
@@ -676,7 +680,7 @@ ${findingsHtml}`);
     const checked = called.filter((r) => r.contract?.checked);
     const silent = [...sv.best.values()].filter((r) => !ANSWERED.includes(r.status) && r.status !== "not_called").sort((a, b) => (a.tool < b.tool ? -1 : 1));
     stage("smoke", `
-<p>${plural(sv.calls, "call")} to ${plural(sv.best.size - sv.notCalled.length - sv.unreached.length, "tool")}. Median ${quantile(secs, 0.5) ?? "n/a"} s, 90th percentile ${quantile(secs, 0.9) ?? "n/a"} s.${checked.length ? ` ${checked.length} results were checked against an outputSchema; ${checked.filter((r) => r.contract.violations.length).length} do not conform.` : ""}</p>
+<p>${plural(sv.calls, "call")} to ${plural(sv.best.size - sv.notCalled.length - sv.unreached.length, "tool")} · median ${quantile(secs, 0.5) ?? "n/a"} s · 90th percentile ${quantile(secs, 0.9) ?? "n/a"} s${checked.length ? ` · ${plural(checked.length, "result")} checked against an outputSchema, ${checked.filter((r) => r.contract.violations.length).length} not conforming` : ""}</p>
 ${bar("Tools by what the smoke test learned", [["Answered", sv.answered.length, "good"], ["Refused a guessed call", sv.guessed.length + sv.unreached.length, "warn"], ["Failed a call that should work", sv.failed.length, "crit"], ["Not called (policy)", sv.notCalled.length, "idle"]])}
 ${table(["What happened to each planned call", "Planned calls"], tally(c.smoke, (r) => r.status).map(([k, v]) => [esc(SMOKE_STATUS[k] ?? k), v]), "num")}
 ${table(["Arguments came from", "Calls"], tally(called, (r) => r.argument_source ?? "?").map(([k, v]) => [esc(k), v]), "num")}
@@ -688,7 +692,7 @@ ${silent.length ? `<details class=more><summary>${plural(silent.length, "tool")}
     const k = (o: string) => c.negative.filter((x) => x.outcome === o).length;
     const byKind = Map.groupBy(c.negative, (x) => x.kind as string);
     stage("negative", `
-<p>${plural(c.negative.length, "wrong call")} on ${plural(new Set(c.negative.map((x) => x.tool)).size, "tool")}, one mistake in each. A refusal that names the problem is what lets a model correct itself.</p>
+<p>${plural(c.negative.length, "wrong call")} on ${plural(new Set(c.negative.map((x) => x.tool)).size, "tool")}, one mistake in each.</p>
 ${bar("Wrong calls by how the server answered", [["Refused, names the problem", k("rejected_named"), "good"], ["Refused, unclear", k("rejected_other") + k("rejected_vague"), "warn"], ["Accepted", k("accepted") + k("accepted_empty"), "crit"], ["No answer", k("no_answer"), "idle"]])}
 ${table(["Mistake", ...NEG_OUTCOMES.map(([, label]) => label), "Cases"], [...byKind.entries()].sort((a, b) => b[1].length - a[1].length).map(([kind, list]) => [esc(kind), ...NEG_OUTCOMES.map(([o]) => list.filter((x) => x.outcome === o).length || ""), list.length]), "matrix")}
 ${table(["A refusal arrived as", "Cases"], tally(c.negative.filter((x) => x.channel), (x) => x.channel).map(([ch, v]) => [esc(CHANNEL[ch] ?? ch), v]), "num")}
@@ -706,7 +710,7 @@ ${tested.length ? `<details class=more><summary>Each tested tool</summary>${tabl
   stage("monitor", c.polls ? `<p>${plural(c.polls, "poll")} of tools/list.</p>` : notRun);
   if (c.judgements) {
     const j = c.judgements;
-    stage("review", `<p>Reviewer ${code(j.reviewer)} (${esc(who(String(j.reviewer ?? "reviewer:unknown")))}) judged ${plural(j.tools?.length ?? 0, "tool")}${j.snapshot ? ` of the snapshot of ${esc(j.snapshot)}` : ""}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}. The reviewer also said what each tool does, which is checked against the policy gate.</p>
+    stage("review", `<p>Reviewer ${code(j.reviewer)} (${esc(who(String(j.reviewer ?? "reviewer:unknown")))}) judged ${plural(j.tools?.length ?? 0, "tool")}${j.snapshot ? ` of the snapshot of ${esc(j.snapshot)}` : ""}${j.not_judged?.length ? `; ${j.not_judged.length} were not judged` : ""}.</p>
 ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => t.effect).map(([k, v]) => [code(k), v]), "num")}`);
   } else stage("review", c.worksheet ? "<p class=dim>A worksheet was written and has no judgements yet. See <a href=\"#next\">what to do next</a>.</p>" : notRun);
   if (c.evals.length) {
@@ -748,14 +752,14 @@ ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => 
     /** Why a measured tool has no judgement of overlap, when the reviewer was not asked about its pairs. */
     const whyNot = (t: string): string => {
       if (!reviewed) return "<span class=dim>not run</span>";
-      if (notRead.has(t)) return "<span class=dim>The reviewer returned nothing for this tool.</span>";
-      return `<span class=dim>Read by the reviewer and not named. It was not asked about this pair, so no reason is recorded; <code>./mcp-examiner review ${esc(target.id)} --pairs</code> asks.</span>`;
+      if (notRead.has(t)) return "<span class=dim>no answer from the reviewer</span>";
+      return `<span class="dim hint" title="The reviewer read this tool and did not name it. It was not asked about this pair, so no reason is recorded.">not named by the reviewer</span>`;
     };
     const pairCell = (t: string): string => pairsOf(t).map((p) => {
       const other = p.a === t ? p.b : p.a;
       // The two passes are separate judgements and can still disagree; then the row says so.
       const against = p.verdict === "distinct" && (judged.get(t) ?? []).some((f) => { const text = `${typeof f.evidence === "string" ? f.evidence : JSON.stringify(f.evidence ?? "")} ${f.message}`; return text.includes(other) || text.includes(other.split("__").at(-1)!); });
-      return `<div class=pv>${against ? `<div class=clash>The reviewer disagrees with itself here: the finding above names this tool, and side by side it called the two distinct.</div>` : ""}<b>${esc(p.verdict === "overlap" ? "Overlaps with" : p.verdict === "variants" ? "A variant of" : p.verdict === "distinct" ? "Distinct from" : "Unclear against")}</b> ${slink(other)}<div class=why>${esc(cut(String(p.reason ?? ""), 220))}</div></div>`;
+      return `<div class=pv>${against ? `<div class=clash>The reviewer disagrees with itself: named in the finding above, called distinct side by side.</div>` : ""}<b>${esc(p.verdict === "overlap" ? "Overlaps with" : p.verdict === "variants" ? "A variant of" : p.verdict === "distinct" ? "Distinct from" : "Unclear against")}</b> ${slink(other)}<div class=why>${esc(cut(String(p.reason ?? ""), 220))}</div></div>`;
     }).join("");
     const top = (t: string) => Number(String((measured.get(t)?.evidence as string[] | undefined)?.[0] ?? "").split(" ").at(-1) ?? 0);
     names.sort((a, b) => kind(a) - kind(b) || top(b) - top(a) || (a < b ? -1 : 1));
@@ -763,12 +767,12 @@ ${table(["Effect the reviewer saw", "Tools"], tally(j.tools ?? [], (t: Json) => 
     // the part of a name after a server prefix, so that the table fits; the whole name is the tooltip
     const slink = (name: string) => (toolIndex.has(name) ? `<a href="#t-${toolIndex.get(name)}" title="${esc(name)}">${code(name.split("__").at(-1)!)}</a>` : code(name));
     sheet("overlap", "Tool overlap", `
-<p>Two tools that could answer the same request leave a model little to choose by. Two measures look for that, and they see different things. Names are shown without their server prefix; point at one for the whole name.</p>
+<p>Tools that could answer the same request, by two measures.${tools.some((t) => t.name.includes("__")) ? " Names are shown without their server prefix; point at one for the whole name." : ""}${how("tool-overlap")}</p>
 <div class=legend>
-<div><span class=sev><b>Measured</b></span><span>${md(title("tools-read-alike"))}: the description and the parameter names are close to those of another tool. Counted from the words, no model. Misses tools that do the same thing in other words.</span></div>
-<div><span class=sev><b>Judged</b></span><span>${reviewed ? `A reviewer (${code(String(c.judgements.reviewer ?? "unknown"))}) read the listing and named tools that overlap. An opinion: it can see purpose, and it can be wrong.` : `Not done yet: the review has not run. See <a href="#next">what to do next</a>.`}</span></div>
+<div><span class=sev><b>Measured</b></span><span>${md(title("tools-read-alike"))}: description and parameter names are close. Counted from the words, no model.</span></div>
+<div><span class=sev><b>Judged</b></span><span>${reviewed ? `Named by the reviewer ${code(String(c.judgements.reviewer ?? "unknown"))}. An opinion.` : `The review has not run. See <a href="#next">what to do next</a>.`}</span></div>
 </div>
-${names.length ? `<p>${plural(names.length, "tool")} of ${tools.length} ${names.length === 1 ? "is" : "are"} named by at least one measure${reviewed ? `: <b>${k(0)}</b> by both, <b>${k(1)}</b> only measured, <b>${k(2)}</b> only judged. A tool named by both is the strongest case. One that is only measured may read alike and still differ; one that is only judged overlaps in purpose under other words.` : `. Only the measure has run.`}</p>${reviewed ? `<p>${verdicts.length ? `The reviewer was also asked about each of the ${plural(verdicts.length, "pair")} the measure names: ${["overlap", "variants", "distinct", "unclear"].map((v) => `<b>${verdicts.filter((p) => p.verdict === v).length}</b> ${v}`).join(", ")}. Overlap: an agent could pick either. Variants: easy to tell apart, but the same operation for another kind of object, so one tool with an argument would do. Distinct: they do different things. Its reason is in the last column.` : `A reviewer records what it finds wrong, so a tool it did not name carries no reason. Asking it about each pair the measure names gives one.`}</p>` : ""}
+${names.length ? `<p>${names.length} of ${plural(tools.length, "tool")} named${reviewed ? `: <b>${k(0)}</b> by both · <b>${k(1)}</b> only measured · <b>${k(2)}</b> only judged` : " by the measure"}</p>${reviewed ? `<p>${verdicts.length ? `${plural(verdicts.length, "measured pair")}, as the reviewer sees them: ${VERDICTS.map(([v, means]) => `<b>${verdicts.filter((p) => p.verdict === v).length}</b> <span class=hint title="${esc(means)}">${v}</span>`).join(" · ")}` : `No reason is recorded for a tool the reviewer did not name. <code>./mcp-examiner review ${esc(target.id)} --pairs</code> asks about each measured pair.`}</p>` : ""}
 ${table(["Tool", "Named by", "Measured: reads like (score 0 to 1)", "Judged"], names.map((t) => [
       slink(t),
       ["both", "measured only", "judged only"][kind(t)]!,
@@ -788,25 +792,25 @@ ${table(["Tool", "Named by", "Measured: reads like (score 0 to 1)", "Judged"], n
         : r.failing ? `<a href="#r-${id}-style">${hits.some((f) => f.tool) ? `${plural(r.failing, "tool")} ${r.failing === 1 ? "departs" : "depart"}` : "not followed"}</a>` : `<span class="st done">passes</span>`;
     };
     sheet("style", "Style guide", `
-<p>${esc(c.style.name)}, from <code>${esc(rel(c.style.file))}</code>${c.style.source ? ` (<a href="${esc(c.style.source)}" rel="noopener noreferrer">source document</a>)` : ""}: the target's own rules for what a model sees. A tool that departs from a rule is a style violation. Violations are counted here, apart from the errors, warnings and notes above: a guide is a convention, and departing from it breaks nothing by itself. MUST, SHOULD and MAY are the guide's own levels.</p>
-<p>${reqCounts(c.violations) || "No violations."}</p>${doubtedRules.length ? `<p>${plural(doubtedRules.length, "rule")} of the guide ${doubtedRules.length === 1 ? "is" : "are"} marked <span class=doubt style="margin-left:0">questionable</span>: the guide itself doubts the rule or its level, for the reason given <a href="#style-doubt">below</a>. Such a rule is still checked, and its violations are counted apart.</p>` : ""}
-<p>${plural(c.coverage.length, "rule")}: ${count("checked")} checked on this date, ${failing.length} of them not followed. ${count("needs a reader")} need a reader, ${count("not run")} wait for the smoke test, ${count("not checked")} have no check yet. A rule that was not checked is not a pass.</p>
+<p>${esc(c.style.name)}, from <code>${esc(rel(c.style.file))}</code>${c.style.source ? ` (<a href="${esc(c.style.source)}" rel="noopener noreferrer">source document</a>)` : ""}. The target's own rules; violations are counted apart from findings. MUST, SHOULD and MAY are the guide's levels.${how("style-guide")}</p>
+<p>${reqCounts(c.violations) || "No violations."}</p>${doubtedRules.length ? `<p>${plural(doubtedRules.length, "rule")} of the guide ${doubtedRules.length === 1 ? "is" : "are"} marked <span class=doubt style="margin-left:0">questionable</span> by the guide itself, with the reason <a href="#style-doubt">below</a>. Still checked; its violations are counted apart.</p>` : ""}
+<p>${plural(c.coverage.length, "rule")} · ${count("checked")} checked, ${failing.length} of them not followed${([["needs a reader", "needing a reader"], ["not run", "waiting for the smoke test"], ["not checked", "with no check yet"]] as const).filter(([s]) => count(s)).map(([s, words]) => ` · ${count(s)} ${words}`).join("")}</p>
 ${table(["Rule", "Level", "Checked", "Result", "What it asks"], c.coverage.map((r) => {
       return [code(r.rule.id), `${reqMark(r.rule.level as Requirement)}${doubtMark(`style-${r.rule.id}`)}`, esc(r.how === "listing" ? "from the listing" : r.how === "calls" ? "by calling" : r.how === "other rules" ? "by the examiner's own rules" : r.how === "reader" ? "by a reader" : "not checked"), resultOf(r), md(r.rule.title)];
     }))}
 ${doubtedRules.length ? `<h3 id=style-doubt>Rules marked questionable</h3>
-<p class=dim>What the guide says against its own rule. Decide these in the guide: change the rule or its level, or remove the mark.</p>
+<p class=dim>Settle these in the guide: change the rule or its level, or remove the mark.</p>
 ${table(["Rule", "Level", "Why it is in doubt", "Result"], doubtedRules.map((r) => [code(r.rule.id), reqMark(r.rule.level as Requirement), md(QUESTIONABLE[`style-${r.rule.id}`]!), resultOf(r)]), "doubts")}` : ""}
 <h3>Violations</h3>
-<p class=dim>One row per rule that is not followed, the rules not in doubt first. Open a row for why the guide asks for it and every tool that departs from it.</p>
+<p class=dim>One row per rule not followed. Open a row for the reason and the tools.</p>
 ${[...Map.groupBy(c.violations, (f) => f.rule).values()].sort((a, b) => REQUIREMENTS.indexOf(a[0]!.requirement!) - REQUIREMENTS.indexOf(b[0]!.requirement!) || Number(Boolean(QUESTIONABLE[a[0]!.rule])) - Number(Boolean(QUESTIONABLE[b[0]!.rule])) || new Set(b.map((f) => f.tool)).size - new Set(a.map((f) => f.tool)).size).map((g) => ruleCard(g[0]!.rule, g)).join("") || "<p class=dim>None.</p>"}`);
   }
-  sheet("stages", "Each stage in numbers", `<p>What every stage measured on ${esc(date)}. Lint has no numbers of its own: its findings are under <a href="#static">The listing</a>.</p>${detail.join("")}`);
+  sheet("stages", "Each stage in numbers", `<p>What each stage measured on ${esc(date)}. Lint's findings are under <a href="#static">The listing</a>.</p>${detail.join("")}`);
 
   // ---- policy
   const decisions = tools.map((t) => p.decide(t));
   sheet("policy", "Policy in force", `
-<p>The policy in <code>${esc(rel(target.dir))}/policy.md</code> decides what the examiner may do to this server. Every call passes its gate; a tool the gate refuses is never called.</p>
+<p>From <code>${esc(rel(target.dir))}/policy.md</code>. Every call passes its gate; a tool the gate refuses is never called.</p>
 ${table(["Setting", "Value"], [
     ["Tools that may be called", `${code(p.callMode)}; ${decisions.filter(([a]) => a).length} of ${decisions.length} listed tools pass the gate`],
     ["Allow and deny patterns", `${p.allow.length} allow, ${p.deny.length} deny`],
@@ -833,7 +837,7 @@ ${decisions.length ? table(["Gate decision", "Tools"], tally(decisions, ([ok, wh
       const styled = vl.length ? `<details><summary>${plural(vl.length, "style rule")} not followed</summary><ul>${vl.map((g) => `<li>${reqMark(g[0]!.requirement!)}<a href="#r-${esc(g[0]!.rule)}-style">${md(title(g[0]!.rule))}</a>${doubtMark(g[0]!.rule)}</li>`).join("")}</ul></details>` : "";
       return `<tr id="t-${i}" data-text="${esc(`${t.name} ${[...fl, ...vl.flat()].map((f) => f.rule).join(" ")}`.toLowerCase())}"><td>${code(t.name)}</td><td>${ok ? "called" : "not called"}<div class=why>${esc(why.replace(` (${t.name})`, ""))}</div></td><td>${rec ? esc(SMOKE_STATUS[rec.status] ?? rec.status) : "<span class=dim>–</span>"}</td><td>${neg.length ? `${accepted} of ${neg.length}` : "<span class=dim>–</span>"}</td><td>${list}${styled}</td></tr>`;
     });
-    sheet("tools", "Every tool", `<p>One row per listed tool: what the policy gate decides, what the smoke test saw, how many wrong calls were accepted, and its findings. The filter above the findings narrows this table too.</p>
+    sheet("tools", "Every tool", `<p>One row per listed tool. The filter above the findings narrows this table too.</p>
 <div class=scroll><table class=tools><thead><tr><th>Tool</th><th>Policy gate</th><th>Smoke test</th><th>Wrong calls accepted</th><th>Findings, style</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
   }
 
@@ -855,7 +859,7 @@ nav a{text-decoration:none}nav a:hover{text-decoration:underline}
 th{font-weight:600;color:var(--dim);font-size:.82rem;white-space:nowrap}table.num,table.matrix{width:auto;min-width:min(100%,30rem)}table.num td,table.num th{padding-right:2rem}
 table.num td:not(:first-child),table.num th:not(:first-child),table.matrix td:not(:first-child),table.matrix th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
 table.matrix th{white-space:normal;vertical-align:bottom;max-width:7.5rem}table.matrix td:first-child{min-width:15rem}
-table.stages td:nth-child(3){color:var(--dim);font-size:.9rem;max-width:30rem}table.stages td:nth-child(2),table.stages td:nth-child(5){white-space:nowrap}
+
 .grade{display:flex;gap:1.1rem;align-items:flex-start;margin:1rem 0 .2rem;padding:.9rem 1rem;background:var(--wash);border-radius:6px;border-left:4px solid var(--c)}
 .grade .letter{flex:none;width:4.6rem;height:4.6rem;border-radius:50%;border:5px solid var(--c);display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:700;line-height:1}
 .grade .gtx{flex:1;min-width:0}.grade p{margin:.1rem 0 .5rem}.grade table{margin:0}
@@ -868,8 +872,8 @@ a.tile{color:inherit;text-decoration:none}a.tile:hover,a.tile:focus-visible{outl
 .ring{flex:none;width:3.6rem;height:3.6rem;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}.ring span{width:2.7rem;height:2.7rem;border-radius:50%;background:var(--wash);display:grid;place-items:center;font-size:.8rem;font-weight:600}
 .pips{display:flex;gap:2px;margin:.25rem 0 .4rem}.pips a{flex:1;height:10px;border-radius:3px;background:var(--line)}.pips a:hover{outline:2px solid var(--fg);outline-offset:1px}.pips a.done{background:var(--good)}.pips a.partly{background:var(--warn)}
 table.overlap td:nth-child(2){white-space:nowrap}table.overlap th:first-child{width:27%}table.overlap th:nth-child(3){width:27%}
-table.stages th:nth-child(3),table.stages td:nth-child(3){width:36%;min-width:19rem}table.stages td:nth-child(4){min-width:14rem}table.stages td:nth-child(1),table.stages td:nth-child(2){white-space:nowrap}
-code.stagecmd{display:block;width:fit-content;margin-top:.3rem;font-size:.8rem;color:var(--fg)}
+table.stages td:nth-child(1),table.stages td:nth-child(2){white-space:nowrap}table.stages td:nth-child(3){min-width:13rem}table.stages td:nth-child(5){min-width:17rem}
+code.stagecmd{font-size:.8rem;color:var(--fg);overflow-wrap:normal}code.stagecmd span{white-space:nowrap}.hint{border-bottom:1px dotted var(--axis);cursor:help}
 .pv{margin:.15rem 0}.clash{font-size:.85rem;border-left:3px solid var(--warn);padding-left:.5rem;margin-bottom:.2rem}.pv b{font-weight:600}
 .doubt{display:inline-block;font-size:.72rem;font-style:italic;font-weight:400;line-height:1.5;color:var(--dim);border:1px dashed var(--axis);border-radius:3px;padding:0 .35rem;margin-left:.45rem;white-space:nowrap}.reqs .doubt{margin:0 .5rem 0 -.15rem}td .req+.doubt{margin-left:-.1rem}
 .doubtnote{border-left:3px dashed var(--axis);background:var(--wash);padding:.45rem .8rem;margin:.1rem 0 .9rem}table.doubts td:nth-child(3){min-width:22rem}table.doubts td:first-child,table.doubts td:last-child{white-space:nowrap}#style td:nth-child(2){white-space:nowrap}
@@ -926,7 +930,7 @@ document.querySelectorAll('a.tile[data-only]').forEach(a=>a.addEventListener('cl
 <main>
 ${sheets.join("\n")}
 </main>
-<footer><p>Built ${esc(now())} by <a href="${esc(HOME)}">mcp-examiner</a> from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. Every number is recomputed from those records on each build. No result content is printed here: counts, shapes, text of the listing quoted as evidence, and scrubbed messages only.</p>
+<footer><p>Built ${esc(now())} by <a href="${esc(HOME)}">mcp-examiner</a> from <code>${esc(rel(target.dataDir(date, [], false)))}/</code> and the snapshot${c.snap ? ` of ${esc(c.snap.captured)}` : ""}. No result content is printed: counts, shapes, quoted listing text and scrubbed messages only.</p>
 <p>Build it again: <code>./mcp-examiner report ${esc(target.id)}${endpoint !== Object.keys(p.endpoints)[0] ? ` --endpoint ${esc(endpoint)}` : ""}${date !== TODAY ? ` --date ${esc(date)}` : ""}</code>. Each build is a new file; this one is <code>${esc(path.basename(file))}</code>.</p></footer>
 <script>${js}
 </script>

@@ -197,12 +197,12 @@ export async function run(target: Target, opts: { endpoint?: string; date?: stri
 
 const CLASSES: Record<string, [string, string]> = {
   accepted: ["invalid-input-accepted", "Wrong calls of these kinds were answered with data, as if correct, although the tool's schema forbids them."],
-  accepted_empty: ["invalid-input-empty-success", "Wrong calls of these kinds were answered with an empty success. An agent reads that as 'nothing exists'."],
+  accepted_empty: ["invalid-input-empty-success", "Wrong calls of these kinds were answered with an empty success."],
   rejected_vague: ["error-not-actionable", "Wrong calls of these kinds were refused with a message that names neither the parameter nor the rule."],
   rejected_other: ["error-names-wrong-parameter", "Wrong calls of these kinds were refused with a message about another parameter."],
 };
 
-const PERMITTED: [string, string] = ["schema-permits-mistake", "Wrong calls of these kinds were answered as if correct, and the tool's schema allows them. The server did what its schema says."];
+const PERMITTED: [string, string] = ["schema-permits-mistake", "Wrong calls of these kinds were answered as if correct, and the tool's schema allows them."];
 
 /**
  * Whether the tool's own schema allows a wrong call. The run records it; for a record from before that,

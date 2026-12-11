@@ -27,7 +27,7 @@ export async function run(target: Target, endpoint = "main"): Promise<{ observat
       obs.authorization.dynamic_client_registration = Boolean(d.registration_endpoint);
       obs.authorization.device_authorization_grant = Boolean(d.device_authorization_endpoint);
       if (d.unauthenticated_status !== 401) note("auth-unauthenticated-not-401", "warning", `A request without a token was answered with HTTP ${d.unauthenticated_status}, not 401.`);
-      if (!d.protected_resource_metadata) note("auth-no-protected-resource-metadata", "warning", "The server publishes no OAuth protected resource metadata (RFC 9728), required since the 2025-06-18 revision. The authorization server was found at the server's own origin, the 2025-03-26 fallback; a client that follows only the current specification cannot log in.");
+      if (!d.protected_resource_metadata) note("auth-no-protected-resource-metadata", "warning", "The server publishes no OAuth protected resource metadata (RFC 9728). The authorization server was found at the server's own origin, the 2025-03-26 fallback.");
       else if (!d.challenge_names_metadata) note("auth-challenge-without-metadata", "note", "The 401 carries no resource_metadata in WWW-Authenticate; the protected resource metadata was found at the well-known path instead.");
       if (d.resource && String(d.resource).replace(/\/+$/, "") !== ep.url!.replace(/\/+$/, "")) note("auth-resource-mismatch", "note", "The protected resource metadata names a resource other than the endpoint URL.", d.resource);
     } catch (e) {

@@ -211,7 +211,7 @@ export function findings(rows: Json[]): Finding[] {
   const out: Finding[] = [];
   for (const r of rows) {
     const guess = String(r.argument_source ?? "").includes("guess");
-    if (r.status === "hidden_error") out.push(finding("result-hidden-error", "warning", "dynamic", "The call returned a result that is not marked isError and whose payload reports a failure. A client that checks the flag reads it as success.", r.tool));
+    if (r.status === "hidden_error") out.push(finding("result-hidden-error", "warning", "dynamic", "The call returned a result that is not marked isError and whose payload reports a failure.", r.tool));
     else if (["tool_error", "rpc_error"].includes(r.status) && !guess) out.push(finding("smoke-call-failed", "warning", "dynamic", `A call with arguments from a fixture, an example or a default was answered with ${r.status}.`, r.tool, r.note));
     else if (["http_error", "transport_error"].includes(r.status)) out.push(finding("smoke-no-answer", "warning", "dynamic", `The call got no answer (${r.status}).`, r.tool, r.note));
     if (r.contract?.violations?.length) out.push(finding("output-schema-violated", "error", "dynamic", "The result does not conform to the tool's own outputSchema.", r.tool, r.contract.violations.slice(0, 5)));

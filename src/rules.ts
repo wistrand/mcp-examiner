@@ -126,7 +126,7 @@ export const EXPLAIN: Record<string, Explanation> = {
   },
   "annotation-readonly-contradicts-name": {
     title: "Marked read-only, named like a write",
-    why: "Clients skip confirmation for a tool marked readOnlyHint, and this examiner's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name. It is an error when the name leads with a verb that changes data, or with no verb (delete_note, note_delete). It is a warning when the name leads with a verb that reads or only starts something (get_update_status, run_query, trigger_resource_update): there the acting word is often the object. A leading group name that several tools share (notes_run_query) is passed over first.",
+    why: "Clients skip confirmation for a tool marked readOnlyHint, and this examiner's read-only mode calls it. If the tool does change something, both are wrong. The check reads only the name: a warning when the name leads with a verb that reads or only starts something (get_update_status), an error otherwise.",
     fix: "Correct the annotation or the name.",
     use: "Read the description before any dynamic stage. If the tool changes anything, add it to `calls.deny`.",
   },
@@ -318,13 +318,13 @@ export const EXPLAIN: Record<string, Explanation> = {
   },
   "schema-permits-mistake": {
     title: "The schema lets a likely mistake through",
-    why: "A call with a typical slip of a model (a parameter that does not exist, a name in the other casing, an empty text) got a normal answer, and the schema allows that call, so the server is not at fault. The slip still goes unnoticed: an invented filter is dropped without a word and the answer looks complete.",
-    fix: "Close the schema where the slip matters: `additionalProperties: false` on the arguments, `minLength` or an enum on a text that must not be empty. Where an empty or extra value is meant to be allowed, leave it.",
+    why: "A call with a typical slip of a model (an unknown parameter, a name in the other casing, an empty text) got a normal answer. The schema allows the call, so the server is not at fault, but the slip goes unnoticed.",
+    fix: "Close the schema where the slip matters: `additionalProperties: false` on the arguments, `minLength` or an enum on a text that must not be empty.",
     use: "Do not rely on an error to tell you that a parameter name was wrong. Check names against the schema.",
   },
   "description-references-tool-by-short-name": {
     title: "Description names a tool by a shortened name",
-    why: "The description points to another tool and leaves out part of its name, usually a prefix. The tool exists, and exactly one listed name ends that way, so a model will most likely find it. It still has to guess, and a call to the short name fails.",
+    why: "The description points to another tool and leaves out part of its name, usually a prefix. One listed name ends that way, so a model will likely find it, but a call to the short name fails.",
     fix: "Write the name as the listing has it. Where a gateway adds the prefix, describe the other tool by what it does and not by name.",
     use: "Use the full name from the listing.",
   },
@@ -428,8 +428,8 @@ export const EXPLAIN: Record<string, Explanation> = {
   },
   "tools-read-alike": {
     title: "Reads like another tool",
-    why: "A model chooses a tool from its description and its parameters. When two tools read alike it has little to choose by. This is measured on the words alone: the tools may still do different things, and tools that do the same thing in different words are not found.",
-    fix: "Check the pair. If they do the same thing, merge them or let one argument tell them apart. If not, let each description open with what sets it apart and name the other tool.",
+    why: "When two tools read alike, a model has little to choose by. Measured on the words alone: the tools may still do different things.",
+    fix: "If they do the same thing, merge them or let one argument tell them apart. If not, open each description with what sets it apart.",
     use: "If the pair matters for your work, state in the target's skill which tool to use when.",
   },
   "tool-overlap": {
@@ -451,7 +451,7 @@ export const EXPLAIN: Record<string, Explanation> = {
     use: "Read the quote and decide whether you accept it.",
   },
   "gate-allows-tool-judged-to-act": {
-    title: "The policy would call a tool that the reviewer thinks changes something",
+    title: "Allowed by the policy, judged to act by the reviewer",
     why: "The gate lets this tool through, by its annotation or by `calls.allow`, and the reviewer read its description as writing or acting. If the reviewer is right, the dynamic stages change real data.",
     use: "Read the description now. If the tool acts, add it to `calls.deny` before the next run.",
   },

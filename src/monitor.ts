@@ -67,7 +67,7 @@ export function findings(target: Target, endpoint: string, date: string): Findin
   const names = (kind: string) => new Set<string>(events.filter((e) => e.event === kind).map((e) => e.tool));
   const out: Finding[] = [];
   const back = [...names("tool_removed")].filter((t) => names("tool_added").has(t)).sort();
-  if (back.length) out.push(finding("tools-list-flapping", "warning", "dynamic", `${back.length} tool(s) left the listing and came back during the watch. One tools/list is not the tool set.`, null, back.slice(0, 5)));
+  if (back.length) out.push(finding("tools-list-flapping", "warning", "dynamic", `${back.length} tool(s) left the listing and came back during the watch.`, null, back.slice(0, 5)));
   for (const tool of [...names("tool_changed")].sort()) out.push(finding("tool-contract-changed-live", "warning", "dynamic", "The tool's description, schema or annotations changed while it was being watched.", tool));
   const failed = polls.filter((p) => p.status !== "ok").length;
   if (failed) out.push(finding("endpoint-unavailable", "note", "dynamic", `${failed} of ${polls.length} polls got no tool list.`));

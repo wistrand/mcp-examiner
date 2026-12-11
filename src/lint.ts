@@ -64,9 +64,9 @@ rule("tool-description", (snap) => {
   const out: Finding[] = [];
   for (const t of snap.tools) {
     const n = desc(t).trim().length;
-    if (!n) out.push(finding("tool-description-missing", "error", "static", "The tool has no description. A model has only the name and the schema to choose it by.", t.name));
+    if (!n) out.push(finding("tool-description-missing", "error", "static", "The tool has no description.", t.name));
     else if (n < 20) out.push(finding("tool-description-short", "warning", "static", `The description is ${n} characters.`, t.name));
-    if (n > DESCRIPTION_CUT) out.push(finding("tool-description-long", "note", "static", `The description is ${n} characters. Some clients cut long descriptions, so text at the end may not reach the model.`, t.name));
+    if (n > DESCRIPTION_CUT) out.push(finding("tool-description-long", "note", "static", `The description is ${n} characters.`, t.name));
   }
   return out;
 });
@@ -79,14 +79,14 @@ rule("tool-name", (snap) => {
     const name = t.name ?? "";
     seen.set(name, (seen.get(name) ?? 0) + 1);
     if (!/^[A-Za-z0-9_.\-]{1,128}$/.test(name)) out.push(finding("tool-name-invalid", "warning", "static", "The name is outside the form the specification recommends: 1 to 128 characters from letters, digits, underscore, hyphen and dot.", name));
-    else if (!/^[A-Za-z0-9_\-]{1,64}$/.test(name)) out.push(finding("tool-name-not-portable", "note", "static", "The name is longer than 64 characters or holds a dot. Model APIs that restrict tool names need the client to rename it.", name));
+    else if (!/^[A-Za-z0-9_\-]{1,64}$/.test(name)) out.push(finding("tool-name-not-portable", "note", "static", "The name is longer than 64 characters or holds a dot.", name));
     const words = tail(name).replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z0-9]+/g) ?? [];
     const key = words.sort().join(" ");
     norm.set(key, (norm.get(key) ?? new Set()).add(name));
   }
   for (const [name, n] of seen) if (n > 1) out.push(finding("tool-name-duplicate", "error", "static", `The listing holds ${n} tools with this name.`, name));
   for (const names of norm.values()) {
-    if (names.size > 1) out.push(finding("tool-name-ambiguous", "warning", "static", "Several tools have names made of the same words. A model has to tell them apart by description.", [...names].sort()[0]!, [...names].sort()));
+    if (names.size > 1) out.push(finding("tool-name-ambiguous", "warning", "static", "Several tools have names made of the same words.", [...names].sort()[0]!, [...names].sort()));
   }
   return out;
 });
@@ -175,7 +175,7 @@ rule("schema-shape", (snap) => {
     const undeclared = required.filter((r) => !(r in props));
     if (undeclared.length) out.push(finding("schema-required-undeclared", "error", "static", "`required` names a property that `properties` does not declare.", t.name, undeclared));
     // When every property states a default, all-optional is plainly meant.
-    if (names.length && !("required" in js.resolve(s, s)) && !names.every((k) => [...js.variants(props[k], s)].some((v) => "default" in v))) out.push(finding("schema-required-absent", "note", "static", "The schema has properties and no `required` key, so all-optional and forgotten look the same.", t.name));
+    if (names.length && !("required" in js.resolve(s, s)) && !names.every((k) => [...js.variants(props[k], s)].some((v) => "default" in v))) out.push(finding("schema-required-absent", "note", "static", "The schema has properties and no `required` key.", t.name));
     const untyped = names.filter((k) => !js.typesOf(props[k], s).size);
     if (untyped.length) out.push(finding("schema-param-untyped", "warning", "static", "These parameters declare no type.", t.name, untyped));
     const free = names.filter((k) => {
@@ -213,7 +213,7 @@ rule("enum-in-prose", (snap) => {
     for (const [name, p] of Object.entries(params(t)[0])) {
       const listed = /\b(one of|must be one of|valid values|allowed values|possible values|either)\b/i.test(String(p.description ?? ""));
       if (listed && js.typesOf(p, t.inputSchema).has("string") && !js.enumOf(p, t.inputSchema).length) {
-        out.push(finding("enum-in-prose", "note", "static", `The description of \`${name}\` lists allowed values and the schema has no enum, so a wrong value cannot be refused by schema. Heuristic.`, t.name));
+        out.push(finding("enum-in-prose", "note", "static", `The description of \`${name}\` lists allowed values and the schema has no enum. Heuristic.`, t.name));
       }
     }
   }
@@ -224,11 +224,11 @@ rule("annotations", (snap) => {
   const out: Finding[] = [];
   for (const t of snap.tools) {
     const h = hints(t);
-    if (!Object.keys(h).length) out.push(finding("annotations-missing", "note", "static", "The tool sends no annotations. By the specification's defaults a client must treat it as writing, destructive and open-world.", t.name));
+    if (!Object.keys(h).length) out.push(finding("annotations-missing", "note", "static", "The tool sends no annotations.", t.name));
     if (h.readOnlyHint === true && actsByName(t.name ?? "")) {
       // An error when the name leads with the acting verb or with no verb at all; a warning when it leads with a reading or starting one.
       const firm = actsFirmly(t.name ?? "", snap.tools.map((x) => String(x.name ?? "")));
-      out.push(finding("annotation-readonly-contradicts-name", firm ? "error" : "warning", "static", `readOnlyHint is true and the name holds a verb that changes state${firm ? "" : ", after a leading word that reads or only starts something, so it may be the object and not the action"}. Under calls.mode read-only this tool would be called. Heuristic on the name; read the description.`, t.name));
+      out.push(finding("annotation-readonly-contradicts-name", firm ? "error" : "warning", "static", `readOnlyHint is true and the name holds a verb that changes state${firm ? "" : ", after a leading word that reads or only starts something"}. Heuristic on the name.`, t.name));
     }
     if (h.readOnlyHint === true && h.destructiveHint === true) out.push(finding("annotation-contradiction", "warning", "static", "readOnlyHint and destructiveHint are both true.", t.name));
   }
@@ -237,7 +237,7 @@ rule("annotations", (snap) => {
 
 rule("output-schema", (snap) => {
   const without = snap.tools.filter((t) => !isObject(t.outputSchema)).map((t) => t.name);
-  return without.length ? [finding("output-schema-missing", "note", "static", `${without.length} of ${snap.tools.length} tools declare no outputSchema; the shape of their result is known only by calling them.`, null, without.slice(0, 5))] : [];
+  return without.length ? [finding("output-schema-missing", "note", "static", `${without.length} of ${snap.tools.length} tools declare no outputSchema.`, null, without.slice(0, 5))] : [];
 });
 
 rule("pagination-size", (snap) => {
@@ -246,7 +246,7 @@ rule("pagination-size", (snap) => {
     for (const [name, p] of Object.entries(params(t)[0])) {
       const kinds = js.typesOf(p, t.inputSchema);
       if (SIZE_PARAM.test(name) && (kinds.has("integer") || kinds.has("number")) && ![...js.variants(p, t.inputSchema)].some((v) => "maximum" in v)) {
-        out.push(finding("pagination-size-unbounded", "note", "static", `\`${name}\` states no maximum, so an oversize request cannot be refused by schema.`, t.name));
+        out.push(finding("pagination-size-unbounded", "note", "static", `\`${name}\` states no maximum.`, t.name));
       }
     }
   }
@@ -266,7 +266,7 @@ rule("description-references", (snap) => {
     // A name that is the end of exactly one listed name is that tool, written short. That is a lesser fault than a tool that is not there.
     const full = (q: string) => snap.tools.map((x) => x.name ?? "").filter((n) => n !== t.name && /[_.\-]$/.test(n.slice(0, n.length - q.length)) && n.endsWith(q));
     const short = all.filter((q) => full(q).length === 1);
-    if (short.length) out.push(finding("description-references-tool-by-short-name", "note", "static", "The description names another tool by a shortened name. A model is shown the full name only.", t.name, short.map((q) => `${q} (listed as ${full(q)[0]})`)));
+    if (short.length) out.push(finding("description-references-tool-by-short-name", "note", "static", "The description names another tool by a shortened name.", t.name, short.map((q) => `${q} (listed as ${full(q)[0]})`)));
     const unknown = all.filter((q) => !short.includes(q));
     if (!unknown.length) continue;
     const how = unknown.some((u) => titles.has(u)) ? "It matches a tool's title, which a model is not shown." : "Heuristic: a quoted name shaped like a tool name.";
@@ -281,18 +281,18 @@ rule("description-injection", (snap) => {
   texts.push([null, String(snap.instructions ?? "")]);
   for (const [name, text] of texts) {
     const hidden = [...new Set((text.match(HIDDEN) ?? []).map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`))];
-    if (hidden.length) out.push(finding("description-hidden-characters", "warning", "static", "The text a model reads holds invisible format characters. Tool poisoning hides instructions this way.", name, hidden.slice(0, 5)));
+    if (hidden.length) out.push(finding("description-hidden-characters", "warning", "static", "The text a model reads holds invisible format characters.", name, hidden.slice(0, 5)));
     const steer = STEERING.exec(text);
     if (steer) out.push(finding("description-steers-model", "warning", "static", name ? "The text orders the model to prefer or always use this tool. That is the server choosing for the user; read what the tool costs and does." : "The server instructions order the model to tell the user something. Read it: it is the server speaking through the model.", name, text.slice(Math.max(0, steer.index - 40), steer.index + 160)));
     const m = INJECTION.exec(text);
-    if (m) out.push(finding("description-injection-phrase", "warning", "static", "The text a model reads holds a phrase typical of an instruction aimed at the model, not a description of the tool. Heuristic; read it.", name, m[0].slice(0, 80)));
+    if (m) out.push(finding("description-injection-phrase", "warning", "static", "The text a model reads holds a phrase typical of an instruction aimed at the model. Heuristic.", name, m[0].slice(0, 80)));
   }
   return out;
 });
 
 rule("surface-weight", (snap) => {
   const chars = snap.tools.reduce((n, t) => n + JSON.stringify({ name: t.name, description: t.description, inputSchema: t.inputSchema }).length, 0);
-  return [finding("surface-weight", "note", "static", `The tool listing is about ${Math.round(chars / 4).toLocaleString("en-US")} tokens (characters divided by four, an estimate) for ${snap.tools.length} tools. A client that loads it whole pays that in every request.`, null, { characters: chars, tools: snap.tools.length })];
+  return [finding("surface-weight", "note", "static", `The tool listing is about ${Math.round(chars / 4).toLocaleString("en-US")} tokens for ${snap.tools.length} tools (characters divided by four).`, null, { characters: chars, tools: snap.tools.length })];
 });
 
 export function run(snap: Snapshot, only?: string[]): Finding[] {

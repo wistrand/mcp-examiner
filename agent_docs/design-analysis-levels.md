@@ -30,6 +30,13 @@ Rules live in `RULES` in `src/lint.ts`. A rule is a function from a snapshot to
 findings and has no access to the network. Heuristic rules (name verbs, prose
 patterns) say so in their message.
 
+`annotation-readonly-contradicts-name` reads only the name. It is an error when
+the name leads with a verb that changes data, or with no verb (`delete_note`,
+`note_delete`). It is a warning when the name leads with a verb that reads or only
+starts something (`get_update_status`, `run_query`): there the acting word is
+often the object. A leading group name that three or more tools share
+(`notes_run_query`) is passed over first; see `actsFirmly` in `src/lint.ts`.
+
 `lint.likeness` scores every pair of tools on what a model reads to choose one:
 the cosine of the two descriptions, with words weighted by how rare they are in
 the listing, averaged with the share of parameter names in common, each name weighted the
@@ -179,8 +186,12 @@ behind it:
   (`use`). A finding's own message is the fact seen on one tool.
 - `report.stages` calls a stage "not run" when it ran but the policy let it call
   nothing. A stage that learned nothing must not read as a pass. For the same
-  reason a stage without findings reads "none found", the snapshot reads "checks
-  nothing itself", and conformance is "partly" when one of its checks was skipped.
+  reason a stage without findings reads "none found", the snapshot reads "listing
+  stored for the other stages", and conformance is "partly" when one of its checks
+  was skipped.
+- Text on the page is short: a count, a state, one line. What a stage does is the
+  hover text of its name in "What ran". A longer explanation belongs on
+  `docs/report.html`, which the page links to with "How to read this".
 - Style violations have their own part and their own count. A guide is a
   convention; counted as errors, its rules would drown the measured defects.
 - "Tool overlap" is one table with the measured signal (`tools-read-alike`) and

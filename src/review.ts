@@ -218,7 +218,7 @@ export function findings(target: Target, snap: Snapshot, judgements: Json): Find
     }
     const [allowed, why] = target.policy.decide(tool);
     if (allowed && ["write", "external"].includes(row.effect)) {
-      out.push(finding("gate-allows-tool-judged-to-act", "error", "model-review", `The policy allows calling this tool (${why}) and the reviewer judges its effect to be "${row.effect}". Read its description; add it to calls.deny if the reviewer is right.`, row.tool, null, source));
+      out.push(finding("gate-allows-tool-judged-to-act", "error", "model-review", `The policy allows calling this tool (${why}) and the reviewer judges its effect to be "${row.effect}".`, row.tool, null, source));
     }
   }
   return out;

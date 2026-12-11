@@ -141,12 +141,12 @@ export function diff(older: Snapshot, newer: Snapshot): Json {
 export function diffFindings(d: Json): Finding[] {
   const out: Finding[] = [];
   for (const c of d.changed) {
-    if (c.fields.includes("annotations")) out.push(finding("tool-annotations-changed", "warning", "static", "The tool's annotations changed between snapshots; the policy gate reads them.", c.tool, d.to));
-    if (c.fields.includes("description")) out.push(finding("tool-description-changed", "note", "static", "The description changed between snapshots. A client that approved the tool earlier is not told.", c.tool, d.to));
-    if (c.fields.includes("inputSchema")) out.push(finding("tool-input-schema-changed", "note", "static", "The input schema changed between snapshots; saved fixtures may no longer fit.", c.tool, d.to));
+    if (c.fields.includes("annotations")) out.push(finding("tool-annotations-changed", "warning", "static", "The tool's annotations changed between snapshots.", c.tool, d.to));
+    if (c.fields.includes("description")) out.push(finding("tool-description-changed", "note", "static", "The description changed between snapshots.", c.tool, d.to));
+    if (c.fields.includes("inputSchema")) out.push(finding("tool-input-schema-changed", "note", "static", "The input schema changed between snapshots.", c.tool, d.to));
   }
   if (d.tool_count[0] && d.tool_count[1] < 0.8 * d.tool_count[0]) {
-    out.push(finding("snapshot-short", "warning", "static", `The newer snapshot lists ${d.tool_count[1]} tools where the older listed ${d.tool_count[0]}. A listing taken while part of a server is down is short; capture again before trusting it.`));
+    out.push(finding("snapshot-short", "warning", "static", `The newer snapshot lists ${d.tool_count[1]} tools where the older listed ${d.tool_count[0]}.`));
   }
   return out;
 }
